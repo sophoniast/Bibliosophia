@@ -16,6 +16,7 @@ import {
   Sun,
 } from 'lucide-react'
 import JourneyMap from '../components/JourneyMap'
+import MapErrorBoundary from '../components/MapErrorBoundary'
 import SiteFrame from '../components/SiteFrame'
 import { useTheme } from '../context/ThemeContext'
 import { getJourneys } from '../lib/api'
@@ -43,6 +44,8 @@ function MapReaderPage() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackSpeed, setPlaybackSpeed] = useState(1)
   const [isLoreExpanded, setIsLoreExpanded] = useState(false)
+  const [forceMapFallback, setForceMapFallback] = useState(false)
+  const [mapBoundaryKey, setMapBoundaryKey] = useState(0)
 
   useEffect(() => {
     let isCancelled = false
@@ -177,17 +180,30 @@ function MapReaderPage() {
         <div className="map-stage is-fullbleed">
           <div className="map-canvas">
             {activeJourney ? (
-              <JourneyMap
-                activeWaypointIndex={selectedWaypoint}
-                follow={isPlaying}
-                journey={activeJourney}
-                mode={mode}
-                onReady={(controls) => { mapControlsRef.current = controls }}
-                onSelectWaypoint={selectWaypoint}
-                palette={palette}
-                path={activePath}
-                progress={progress}
-              />
+              <MapErrorBoundary
+                key={mapBoundaryKey}
+                onForceFallback={() => {
+                  setForceMapFallback(true)
+                  setMapBoundaryKey((value) => value + 1)
+                }}
+                onRetry={() => {
+                  setForceMapFallback(false)
+                  setMapBoundaryKey((value) => value + 1)
+                }}
+              >
+                <JourneyMap
+                  activeWaypointIndex={selectedWaypoint}
+                  follow={isPlaying}
+                  forceFallback={forceMapFallback}
+                  journey={activeJourney}
+                  mode={mode}
+                  onReady={(controls) => { mapControlsRef.current = controls }}
+                  onSelectWaypoint={selectWaypoint}
+                  palette={palette}
+                  path={activePath}
+                  progress={progress}
+                />
+              </MapErrorBoundary>
             ) : (
               <div className="journey-atlas journey-atlas-placeholder" data-mode={mode} />
             )}

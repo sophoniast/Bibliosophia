@@ -72,7 +72,7 @@ function AmbientBackdrop() {
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props)
-    this.state = { hasError: false }
+    this.state = { hasError: false, remountKey: 0 }
   }
 
   static getDerivedStateFromError() {
@@ -83,6 +83,13 @@ class AppErrorBoundary extends Component {
     console.error('Bibliosophia route error', error)
   }
 
+  handleRetry = () => {
+    this.setState((state) => ({
+      hasError: false,
+      remountKey: state.remountKey + 1,
+    }))
+  }
+
   render() {
     if (this.state.hasError) {
       return (
@@ -91,7 +98,7 @@ class AppErrorBoundary extends Component {
             <p className="section-kicker">Recovery Mode</p>
             <h1>Bibliosophia caught a page error.</h1>
             <p>Use the menu to reopen a section, or refresh the page to restore the current view.</p>
-            <button type="button" onClick={() => this.setState({ hasError: false })}>
+            <button type="button" onClick={this.handleRetry}>
               Try Again
             </button>
           </div>
@@ -99,7 +106,11 @@ class AppErrorBoundary extends Component {
       )
     }
 
-    return this.props.children
+    return (
+      <div className="route-error-boundary-host" key={this.state.remountKey}>
+        {this.props.children}
+      </div>
+    )
   }
 }
 
