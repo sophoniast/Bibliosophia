@@ -12,7 +12,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Fertile Crescent',
     years: 'c. 2000 BCE',
     bounds: { west: 32.2, east: 48.4, south: 29.4, north: 38.2 },
-    climate: { desert: 0.42, forest: 0.22, relief: 0.92, vegetation: 0.48, river: 0.28, seed: 11 },
+    climate: { desert: 0.28, forest: 0.48, relief: 1.25, vegetation: 0.78, river: 0.32, seed: 11 },
     labels: ['Canaan', 'Mesopotamia', 'Egypt', 'Euphrates'],
   },
   exodus: {
@@ -21,7 +21,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Egypt & Sinai',
     years: 'c. 13th c. BCE',
     bounds: { west: 29.4, east: 36.8, south: 27.0, north: 32.8 },
-    climate: { desert: 0.78, forest: 0.08, relief: 0.7, vegetation: 0.22, river: 0.38, seed: 23 },
+    climate: { desert: 0.72, forest: 0.12, relief: 1.05, vegetation: 0.34, river: 0.42, seed: 23 },
     labels: ['Egypt', 'Sinai', 'Nile', 'Red Sea'],
   },
   conquest: {
@@ -30,7 +30,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Canaan',
     years: 'c. 13th–12th c. BCE',
     bounds: { west: 34.15, east: 36.85, south: 30.55, north: 33.55 },
-    climate: { desert: 0.28, forest: 0.46, relief: 1.18, vegetation: 0.62, river: 0.2, seed: 31 },
+    climate: { desert: 0.18, forest: 0.62, relief: 1.35, vegetation: 0.86, river: 0.22, seed: 31 },
     labels: ['Canaan', 'Jordan', 'Sinai'],
   },
   unitedMonarchy: {
@@ -39,7 +39,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Israel',
     years: 'c. 10th c. BCE',
     bounds: { west: 34.25, east: 36.55, south: 30.85, north: 33.45 },
-    climate: { desert: 0.22, forest: 0.58, relief: 1.08, vegetation: 0.72, river: 0.18, seed: 41 },
+    climate: { desert: 0.14, forest: 0.72, relief: 1.28, vegetation: 0.9, river: 0.2, seed: 41 },
     labels: ['Canaan', 'Jordan'],
   },
   dividedKingdom: {
@@ -48,7 +48,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Israel & Judah',
     years: 'c. 9th–8th c. BCE',
     bounds: { west: 34.2, east: 36.7, south: 30.75, north: 33.65 },
-    climate: { desert: 0.36, forest: 0.4, relief: 1.12, vegetation: 0.55, river: 0.2, seed: 47 },
+    climate: { desert: 0.22, forest: 0.58, relief: 1.3, vegetation: 0.82, river: 0.22, seed: 47 },
     labels: ['Canaan', 'Jordan'],
   },
   northernProphets: {
@@ -57,7 +57,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Northern kingdom',
     years: 'c. 9th c. BCE',
     bounds: { west: 34.55, east: 36.95, south: 31.35, north: 33.85 },
-    climate: { desert: 0.18, forest: 0.62, relief: 1.22, vegetation: 0.78, river: 0.22, seed: 53 },
+    climate: { desert: 0.1, forest: 0.78, relief: 1.4, vegetation: 0.94, river: 0.24, seed: 53 },
     labels: ['Canaan', 'Jordan'],
   },
   assyrian: {
@@ -66,7 +66,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Levant to Assyria',
     years: 'c. 8th–7th c. BCE',
     bounds: { west: 34.0, east: 44.6, south: 31.0, north: 37.4 },
-    climate: { desert: 0.48, forest: 0.24, relief: 1.05, vegetation: 0.4, river: 0.26, seed: 59 },
+    climate: { desert: 0.34, forest: 0.42, relief: 1.22, vegetation: 0.7, river: 0.28, seed: 59 },
     labels: ['Canaan', 'Mesopotamia', 'Anatolia', 'Euphrates'],
   },
   exile: {
@@ -75,7 +75,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Judah to Babylon',
     years: 'c. 6th–5th c. BCE',
     bounds: { west: 34.2, east: 47.2, south: 30.4, north: 36.6 },
-    climate: { desert: 0.58, forest: 0.16, relief: 0.88, vegetation: 0.32, river: 0.3, seed: 67 },
+    climate: { desert: 0.48, forest: 0.28, relief: 1.12, vegetation: 0.55, river: 0.32, seed: 67 },
     labels: ['Canaan', 'Mesopotamia', 'Arabia', 'Euphrates'],
   },
   herodian: {
@@ -84,7 +84,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Galilee & Judea',
     years: 'c. 4 BCE–33 CE',
     bounds: { west: 34.45, east: 36.05, south: 31.15, north: 33.15 },
-    climate: { desert: 0.16, forest: 0.7, relief: 1.15, vegetation: 0.86, river: 0.16, seed: 73 },
+    climate: { desert: 0.1, forest: 0.82, relief: 1.32, vegetation: 0.95, river: 0.18, seed: 73 },
     labels: ['Canaan', 'Jordan'],
   },
   nativity: {
@@ -93,7 +93,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Judea to Egypt',
     years: 'c. 6–4 BCE',
     bounds: { west: 31.6, east: 36.1, south: 29.6, north: 33.0 },
-    climate: { desert: 0.46, forest: 0.34, relief: 0.95, vegetation: 0.5, river: 0.24, seed: 71 },
+    climate: { desert: 0.36, forest: 0.48, relief: 1.18, vegetation: 0.72, river: 0.28, seed: 71 },
     labels: ['Canaan', 'Egypt', 'Sinai', 'Nile'],
   },
   galilee: {
@@ -102,7 +102,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Galilee',
     years: 'c. 27–30 CE',
     bounds: { west: 34.65, east: 35.95, south: 32.05, north: 33.25 },
-    climate: { desert: 0.08, forest: 0.82, relief: 1.2, vegetation: 0.92, river: 0.14, seed: 74 },
+    climate: { desert: 0.04, forest: 0.9, relief: 1.45, vegetation: 0.98, river: 0.16, seed: 74 },
     labels: ['Canaan', 'Jordan'],
   },
   passion: {
@@ -111,7 +111,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Jerusalem',
     years: 'c. 30–33 CE',
     bounds: { west: 34.9, east: 35.55, south: 31.55, north: 32.12 },
-    climate: { desert: 0.22, forest: 0.48, relief: 1.05, vegetation: 0.64, river: 0.12, seed: 76 },
+    climate: { desert: 0.16, forest: 0.62, relief: 1.25, vegetation: 0.84, river: 0.14, seed: 76 },
     labels: ['Canaan', 'Jordan'],
   },
   paulCyprus: {
@@ -120,7 +120,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Cyprus & Galatia',
     years: 'c. 46–48 CE',
     bounds: { west: 29.2, east: 35.8, south: 33.6, north: 38.6 },
-    climate: { desert: 0.14, forest: 0.52, relief: 1.25, vegetation: 0.68, river: 0.14, seed: 79 },
+    climate: { desert: 0.08, forest: 0.7, relief: 1.42, vegetation: 0.9, river: 0.14, seed: 79 },
     labels: ['Anatolia', 'Cyprus', 'Mediterranean Sea'],
   },
   paulAegean: {
@@ -129,7 +129,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Aegean world',
     years: 'c. 49–57 CE',
     bounds: { west: 21.8, east: 36.8, south: 35.0, north: 41.8 },
-    climate: { desert: 0.04, forest: 0.78, relief: 1.32, vegetation: 0.9, river: 0.12, seed: 83 },
+    climate: { desert: 0.02, forest: 0.88, relief: 1.5, vegetation: 0.96, river: 0.12, seed: 83 },
     labels: ['Greece', 'Aegean', 'Anatolia', 'Mediterranean Sea'],
   },
   paulRome: {
@@ -138,7 +138,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Central Mediterranean',
     years: 'c. 59–62 CE',
     bounds: { west: 12.2, east: 36.4, south: 31.2, north: 42.4 },
-    climate: { desert: 0.12, forest: 0.5, relief: 1.1, vegetation: 0.58, river: 0.12, seed: 89 },
+    climate: { desert: 0.08, forest: 0.66, relief: 1.28, vegetation: 0.84, river: 0.12, seed: 89 },
     labels: ['Italy', 'Greece', 'Crete', 'Mediterranean Sea', 'Aegean'],
   },
   asiaMinor: {
@@ -147,7 +147,7 @@ export const HISTORICAL_PERIODS = {
     label: 'Western Asia Minor',
     years: 'c. late 1st c. CE',
     bounds: { west: 26.2, east: 30.6, south: 36.9, north: 39.9 },
-    climate: { desert: 0.08, forest: 0.66, relief: 1.28, vegetation: 0.82, river: 0.12, seed: 97 },
+    climate: { desert: 0.04, forest: 0.84, relief: 1.48, vegetation: 0.96, river: 0.14, seed: 97 },
     labels: ['Anatolia', 'Aegean', 'Mediterranean Sea'],
   },
 }

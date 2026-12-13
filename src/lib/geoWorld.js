@@ -1,9 +1,9 @@
 import { LANDS, MOUNTAINS, RIVERS, SEAS } from './mapAtlasFeatures'
 
 export const SLAB = 56
-export const GRID = 76
-export const WATER = 0.55
-export const BOTTOM = -6.4
+export const GRID = 80
+export const WATER = 0.72
+export const BOTTOM = -6.8
 
 export const WORLD = {
   sizeX: SLAB,
@@ -190,52 +190,68 @@ export function createGeoWorld(bounds, climate = {}) {
     const land = landAt(lon, lat)
     const river = riverDistance(lon, lat)
     const mountains = ridgeLift(lon, lat)
-    const hills = (fbm(lon * 1.15 + seed * 0.09, lat * 1.15 - seed * 0.05) - 0.42) * 1.35 * relief
-    const noise = (fbm(lon * 0.42 + seed * 0.13, lat * 0.42 - seed * 0.07) - 0.46) * 1.05
-    const coastNoise = (fbm(lon * 3.4 + seed, lat * 3.4 - seed) - 0.5) * 0.16
-    const shelf = Math.min(0.26, Math.max(0.07, (view.east - view.west) * 0.03))
+    const roll = fbm(lon * 0.55 + seed * 0.11, lat * 0.55 - seed * 0.07)
+    const detail = fbm(lon * 2.2 + seed * 0.2, lat * 2.2 - seed * 0.13)
+    const micro = fbm(lon * 5.4 - seed, lat * 5.4 + seed)
+    const coastNoise = (fbm(lon * 4.1 + seed, lat * 4.1 - seed) - 0.5) * 0.22
+    const span = Math.max(view.east - view.west, view.north - view.south)
+    const fillReach = Math.min(1.15, Math.max(0.22, span * 0.08))
     const sdf = landSignedDistance(lon, lat) + coastNoise
-    const inland = sdf < shelf
-    const wet = (Boolean(sea) && sdf > shelf * 0.4) || (!inland && !land)
+    const island = sdf < fillReach
+    const deepSea = Boolean(sea) && sdf > fillReach * 0.45
+    const openOcean = !island && !land && !sea
+    const wet = deepSea || openOcean
 
-    let height = 0.08
+    let height = WATER - 1.1
     let biome = BIOME.water
 
-    if (!wet) {
-      height = 0.78 + noise * 0.55 + hills * 0.72
-      if (land?.tone === 'highland') height += 0.5
-      if (land?.tone === 'desert') height += 0.18
-      if (land?.tone === 'africa') height += 0.12
-      if (land?.id === 'fertile-crescent') height += 0.14
-      height += mountains
-      if (sdf > -0.12 && sdf < shelf) height = WATER + 0.16 + Math.max(0, -sdf) * 1.8
-      const desertRoll = hash2(Math.floor(lon * 8 + seed), Math.floor(lat * 8 - seed))
+    if (wet) {
+      height = WATER - 0.95 - roll * 0.35 - detail * 0.12
+      biome = BIOME.water
+    } else {
+      // Terrarium-like filled heightfield: rolling hills over a solid dirt island.
+      const inland = Math.max(0, Math.min(1, (-sdf) / Math.max(0.18, fillReach)))
+      height = WATER + 0.55
+        + roll * 2.35 * relief
+        + detail * 0.85 * relief
+        + micro * 0.28
+        + inland * 0.55
+        + mountains * 1.15
+      if (land?.tone === 'highland') height += 0.7
+      if (land?.tone === 'desert') height += 0.22 + detail * 0.35
+      if (land?.tone === 'africa') height += 0.18
+      if (land?.id === 'fertile-crescent') height += 0.28
+      if (sdf > -0.18 && sdf < fillReach) {
+        height = WATER + 0.22 + Math.max(0, fillReach - sdf) * (1.4 + roll)
+      }
 
+      const desertRoll = hash2(Math.floor(lon * 8 + seed), Math.floor(lat * 8 - seed))
       if (river < riverWidth) {
-        height = Math.min(height, WATER - 0.06 + (river / riverWidth) * 0.48)
+        height = Math.min(height, WATER - 0.12 + (river / riverWidth) * 0.7)
         biome = BIOME.wetland
-      } else if (mountains > 1.05) {
+      } else if (mountains > 0.95) {
         biome = BIOME.alpine
-      } else if (land?.tone === 'desert' || (desertBias > 0.55 && desertRoll < desertBias)) {
+      } else if (land?.tone === 'desert' || (desertBias > 0.6 && desertRoll < desertBias)) {
         biome = BIOME.desert
       } else if (land?.tone === 'africa') {
         biome = river < riverWidth * 8 || desertRoll > desertBias ? BIOME.grass : BIOME.desert
       } else if (land?.tone === 'levant' || land?.id === 'fertile-crescent') {
-        biome = desertRoll < desertBias * 0.55 ? BIOME.desert : BIOME.grass
+        biome = desertRoll < desertBias * 0.4 ? BIOME.desert : BIOME.grass
       } else if (land?.tone === 'highland') {
-        biome = forestBias > 0.45 ? BIOME.grass : BIOME.alpine
+        biome = forestBias > 0.4 ? BIOME.grass : BIOME.alpine
       } else {
-        biome = desertRoll < desertBias * 0.35 ? BIOME.desert : BIOME.grass
+        biome = desertRoll < desertBias * 0.28 ? BIOME.desert : BIOME.grass
       }
 
-      if (forestBias > 0.5 && biome === BIOME.desert && desertRoll > 0.62) biome = BIOME.grass
-      if (height < WATER + 0.24 && biome !== BIOME.wetland) biome = BIOME.shore
-      height = Math.max(WATER + 0.08, height)
+      if (forestBias > 0.45 && biome === BIOME.desert && desertRoll > 0.5) biome = BIOME.grass
+      if (!land && island && biome === BIOME.desert && forestBias > 0.35) biome = BIOME.grass
+      if (height < WATER + 0.28 && biome !== BIOME.wetland) biome = BIOME.shore
+      height = Math.max(WATER + 0.12, height)
     }
 
     const dead = Math.hypot(lon - 35.5, lat - 31.5)
     if (dead < 0.38) {
-      height = 0.06
+      height = WATER - 1.2
       biome = BIOME.water
     }
 

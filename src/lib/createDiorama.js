@@ -241,16 +241,20 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     mesh.count += 1
   }
 
-  const trunks = batch(new THREE.CylinderGeometry(0.11, 0.16, 1, 5), 0x7a6548, 900)
+  const trunks = batch(new THREE.CylinderGeometry(0.11, 0.16, 1, 5), 0x7a6548, 1800)
   const pines = [
-    batch(new THREE.ConeGeometry(0.82, 1, 6), 0x3f7350, 520),
-    batch(new THREE.ConeGeometry(0.82, 1, 6), 0x518456, 520),
-    batch(new THREE.ConeGeometry(0.82, 1, 6), 0x64905c, 520),
+    batch(new THREE.ConeGeometry(0.82, 1, 6), 0x3f7350, 900),
+    batch(new THREE.ConeGeometry(0.82, 1, 6), 0x518456, 900),
+    batch(new THREE.ConeGeometry(0.82, 1, 6), 0x64905c, 900),
   ]
-  const canopy = batch(new THREE.IcosahedronGeometry(1, 1), 0x78a35a, 720)
-  const rocks = batch(new THREE.IcosahedronGeometry(1, 0), 0xa5ad99, 360)
-  const desertPlants = batch(new THREE.CylinderGeometry(0.09, 0.14, 1, 5), 0x71894f, 280)
-  const tufts = batch(new THREE.ConeGeometry(0.16, 0.32, 4), 0x6a944c, 1600)
+  const canopy = batch(new THREE.IcosahedronGeometry(1, 1), 0x78a35a, 1400)
+  const rocks = batch(new THREE.IcosahedronGeometry(1, 0), 0xa5ad99, 480)
+  const desertPlants = batch(new THREE.CylinderGeometry(0.09, 0.14, 1, 5), 0x71894f, 360)
+  const tufts = batch(new THREE.ConeGeometry(0.16, 0.32, 4), 0x6a944c, 2800)
+  const falls = batch(new THREE.BoxGeometry(0.55, 1, 0.18), 0x8fd0d4, 180)
+  falls.material.transparent = true
+  falls.material.opacity = 0.72
+  falls.material.roughness = 0.2
 
   let geo = createGeoWorld(
     getPeriodForJourney('abram').bounds,
@@ -266,16 +270,16 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     opacity: 0.72,
     depthWrite: false,
   })
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < 9; i += 1) {
     const group = new THREE.Group()
     const puffs = 3 + (i % 3)
     for (let p = 0; p < puffs; p += 1) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), cloudMaterial)
-      puff.position.set((p - puffs / 2) * 1.35, (p % 2) * 0.22, ((p * 1.1) % 1.8) - 0.6)
-      puff.scale.set(1.6 + (p % 3) * 0.35, 0.55 + (p % 2) * 0.12, 1.15 + (p % 3) * 0.22)
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), cloudMaterial)
+      puff.position.set((p - puffs / 2) * 1.55, (p % 2) * 0.16, ((p * 1.05) % 1.6) - 0.5)
+      puff.scale.set(2.1 + (p % 3) * 0.45, 0.38 + (p % 2) * 0.1, 1.4 + (p % 3) * 0.28)
       group.add(puff)
     }
-    group.userData.speed = 0.18 + (i % 5) * 0.07
+    group.userData.speed = 0.14 + (i % 5) * 0.06
     slabGroup.add(group)
     clouds.push(group)
   }
@@ -516,34 +520,45 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     instances.forEach((mesh) => { mesh.count = 0 })
     const vegetation = geo.climate.vegetation ?? 0.5
     const forest = geo.climate.forest ?? 0.35
-    const stride = vegetation > 0.55 ? 1 : 2
-    for (let z = 2; z < grid - 2; z += stride) {
-      for (let x = 2; x < grid - 2; x += stride) {
+    const stride = 1
+    for (let z = 1; z < grid - 1; z += stride) {
+      for (let x = 1; x < grid - 1; x += stride) {
         const wx = -halfX + (x + 0.5) * stepX
         const wz = -halfZ + (z + 0.5) * stepZ
         const sample = geo.sampleCell(wx, wz)
-        if (sample.wet || sample.height < water + 0.42 || sample.biome === BIOME.shore || sample.biome === BIOME.wetland) continue
         const unit = geo.hashUnit(wx, wz, 9)
-        const jitter = (geo.hashUnit(wx, wz, 2) - 0.5) * stepX * 0.45
+        const jitter = (geo.hashUnit(wx, wz, 2) - 0.5) * stepX * 0.55
         const jx = wx + jitter
-        const jz = wz + (geo.hashUnit(wx, wz, 3) - 0.5) * stepZ * 0.45
+        const jz = wz + (geo.hashUnit(wx, wz, 3) - 0.5) * stepZ * 0.55
+
+        const onEdge = x <= 1 || z <= 1 || x >= grid - 2 || z >= grid - 2
+        if (onEdge && sample.wet && unit > 0.82 && (x + z) % 3 === 0) {
+          const edgeX = x <= 1 ? -halfX - 0.02 : x >= grid - 2 ? halfX + 0.02 : jx
+          const edgeZ = z <= 1 ? -halfZ - 0.02 : z >= grid - 2 ? halfZ + 0.02 : jz
+          const tall = 1.6 + unit * 1.8
+          place(falls, edgeX, water - tall * 0.4, edgeZ, 0.28, tall, 0.14, 0)
+        }
+
+        if (sample.wet || sample.height < water + 0.28 || sample.biome === BIOME.shore || sample.biome === BIOME.wetland) continue
+
         if (sample.biome === BIOME.grass) {
-          if (unit < 0.55 + vegetation * 0.35) {
-            place(tufts, jx, sample.height + 0.12, jz, 0.7 + unit * 0.5, 0.45 + unit * 0.4, 0.7 + unit * 0.4, unit * 8)
+          if (unit < 0.78 + vegetation * 0.2) {
+            place(tufts, jx, sample.height + 0.1, jz, 0.55 + unit * 0.45, 0.35 + unit * 0.35, 0.55 + unit * 0.35, unit * 8)
           }
-          if (unit > 0.52 - forest * 0.28) {
-            const tall = 1.05 + unit * 1.55
-            place(trunks, jx, sample.height + tall * 0.35, jz, 0.62, tall, 0.62, unit * 6)
-            place(canopy, jx, sample.height + tall * 0.95, jz, 0.8 + unit * 0.55, 0.68, 0.8 + unit * 0.4, unit * 4)
+          if (unit > 0.28 - forest * 0.22) {
+            const tall = 1.15 + unit * 1.7
+            place(trunks, jx, sample.height + tall * 0.35, jz, 0.58, tall, 0.58, unit * 6)
+            place(canopy, jx, sample.height + tall * 0.95, jz, 0.95 + unit * 0.55, 0.72, 0.95 + unit * 0.4, unit * 4)
           }
-        } else if (sample.biome === BIOME.alpine && unit > 0.42 && sample.height > 1.15) {
+        } else if (sample.biome === BIOME.alpine && unit > 0.28 && sample.height > 1.05) {
           const pine = pines[Math.floor(unit * pines.length) % pines.length]
-          const tall = 1.35 + unit * 1.9
-          place(trunks, jx, sample.height + 0.45, jz, 0.5, 0.9, 0.5, unit * 5)
-          place(pine, jx, sample.height + tall * 0.7, jz, 0.65 + unit * 0.28, tall, 0.65 + unit * 0.28, unit * 3)
-        } else if (sample.biome === BIOME.desert && unit > 0.84) {
+          const tall = 1.45 + unit * 2.1
+          place(trunks, jx, sample.height + 0.45, jz, 0.48, 0.9, 0.48, unit * 5)
+          place(pine, jx, sample.height + tall * 0.7, jz, 0.7 + unit * 0.28, tall, 0.7 + unit * 0.28, unit * 3)
+        } else if (sample.biome === BIOME.desert && unit > 0.72) {
           place(desertPlants, jx, sample.height + 0.32, jz, 0.65, 0.5 + unit * 0.4, 0.65, unit * 8)
-        } else if (sample.biome === BIOME.alpine && unit < 0.22) {
+          if (unit < 0.2) place(rocks, jx, sample.height + 0.14, jz, 0.3 + unit, 0.24 + unit * 0.35, 0.3 + unit, unit * 5)
+        } else if (sample.biome === BIOME.alpine && unit < 0.28) {
           place(rocks, jx, sample.height + 0.16, jz, 0.32 + unit, 0.26 + unit * 0.4, 0.32 + unit, unit * 5)
         }
       }
@@ -593,6 +608,7 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     rocks.material.color.copy(colors.stone)
     desertPlants.material.color.copy(colors.canopy[2])
     tufts.material.color.copy(colors.canopy[0])
+    falls.material.color.copy(colors.waterFall)
     travelerGlow.material.color.copy(colors.accent)
     travelerGlow.material.emissive.copy(colors.accent)
     travelerMast.material.emissive.copy(colors.accent)
