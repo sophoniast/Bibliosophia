@@ -7,6 +7,7 @@ export default function JourneyMap({
   progress = 0,
   palette,
   mode = 'night',
+  follow = false,
   activeWaypointIndex = 0,
   onSelectWaypoint,
   onReady,
@@ -28,9 +29,16 @@ export default function JourneyMap({
     const container = containerRef.current
     if (!container) return undefined
 
-    const engine = createDiorama(container, {
-      onSelectWaypoint: (index) => selectRef.current?.(index),
-    })
+    let engine
+    try {
+      engine = createDiorama(container, {
+        onSelectWaypoint: (index) => selectRef.current?.(index),
+      })
+    } catch (error) {
+      console.error('Journey map failed to start', error)
+      container.innerHTML = '<p class="map-empty">The 3D map could not start on this device.</p>'
+      return undefined
+    }
     engineRef.current = engine
     readyRef.current?.({
       zoomIn: () => engine.zoomIn(),
@@ -54,11 +62,11 @@ export default function JourneyMap({
     if (!engine) return
     engine.setJourney(journey, path)
     engine.fitRoute()
-  }, [journey, path])
+  }, [journey?.id, path])
 
   useEffect(() => {
-    engineRef.current?.setProgress(progress)
-  }, [progress])
+    engineRef.current?.setProgress(progress, { follow })
+  }, [progress, follow])
 
   useEffect(() => {
     engineRef.current?.setActiveWaypoint(activeWaypointIndex)
