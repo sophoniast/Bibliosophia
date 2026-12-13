@@ -108,7 +108,12 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   const camera = new THREE.OrthographicCamera(-48, 48, 32, -32, 0.1, 400)
   camera.position.copy(HOME)
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: false,
+  })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -255,17 +260,22 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   let worldKey = getPeriodForJourney('abram').id
 
   const clouds = []
-  const cloudMaterial = material(0xf8f6ed, { roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
-  for (let i = 0; i < 8; i += 1) {
+  const cloudMaterial = material(0xf8f6ed, {
+    roughness: 1,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  })
+  for (let i = 0; i < 7; i += 1) {
     const group = new THREE.Group()
-    const puffs = 4 + (i % 3)
+    const puffs = 3 + (i % 3)
     for (let p = 0; p < puffs; p += 1) {
-      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), cloudMaterial)
-      puff.position.set((p - puffs / 2) * 1.05, (p % 2) * 0.32, ((p * 1.35) % 2.6) - 0.9)
-      puff.scale.set(1.05 + (p % 3) * 0.28, 0.42 + (p % 2) * 0.12, 0.78 + (p % 3) * 0.2)
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), cloudMaterial)
+      puff.position.set((p - puffs / 2) * 1.35, (p % 2) * 0.22, ((p * 1.1) % 1.8) - 0.6)
+      puff.scale.set(1.6 + (p % 3) * 0.35, 0.55 + (p % 2) * 0.12, 1.15 + (p % 3) * 0.22)
       group.add(puff)
     }
-    group.userData.speed = 0.22 + (i % 5) * 0.08
+    group.userData.speed = 0.18 + (i % 5) * 0.07
     slabGroup.add(group)
     clouds.push(group)
   }
@@ -506,7 +516,7 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     instances.forEach((mesh) => { mesh.count = 0 })
     const vegetation = geo.climate.vegetation ?? 0.5
     const forest = geo.climate.forest ?? 0.35
-    const stride = vegetation > 0.72 ? 1 : 2
+    const stride = vegetation > 0.55 ? 1 : 2
     for (let z = 2; z < grid - 2; z += stride) {
       for (let x = 2; x < grid - 2; x += stride) {
         const wx = -halfX + (x + 0.5) * stepX

@@ -1,7 +1,7 @@
 import { LANDS, MOUNTAINS, RIVERS, SEAS } from './mapAtlasFeatures'
 
 export const SLAB = 56
-export const GRID = 68
+export const GRID = 76
 export const WATER = 0.55
 export const BOTTOM = -6.4
 
@@ -94,6 +94,15 @@ function landAt(lon, lat) {
   return null
 }
 
+function landSignedDistance(lon, lat) {
+  const inside = landAt(lon, lat)
+  let edge = Number.POSITIVE_INFINITY
+  for (const land of LAND_POLYS) {
+    edge = Math.min(edge, distToPolyline(lon, lat, land.ring))
+  }
+  return inside ? -edge : edge
+}
+
 function seaAt(lon, lat) {
   for (const sea of SEA_POLYS) {
     if (pointInRing(lon, lat, sea.ring)) return sea
@@ -181,19 +190,25 @@ export function createGeoWorld(bounds, climate = {}) {
     const land = landAt(lon, lat)
     const river = riverDistance(lon, lat)
     const mountains = ridgeLift(lon, lat)
-    const noise = (fbm(lon * 0.42 + seed * 0.13, lat * 0.42 - seed * 0.07) - 0.46) * 1.22
-    const wet = Boolean(sea) || (!land && !sea)
+    const hills = (fbm(lon * 1.15 + seed * 0.09, lat * 1.15 - seed * 0.05) - 0.42) * 1.35 * relief
+    const noise = (fbm(lon * 0.42 + seed * 0.13, lat * 0.42 - seed * 0.07) - 0.46) * 1.05
+    const coastNoise = (fbm(lon * 3.4 + seed, lat * 3.4 - seed) - 0.5) * 0.16
+    const shelf = Math.min(0.26, Math.max(0.07, (view.east - view.west) * 0.03))
+    const sdf = landSignedDistance(lon, lat) + coastNoise
+    const inland = sdf < shelf
+    const wet = (Boolean(sea) && sdf > shelf * 0.4) || (!inland && !land)
 
     let height = 0.08
     let biome = BIOME.water
 
     if (!wet) {
-      height = 0.68 + noise * 0.62
-      if (land?.tone === 'highland') height += 0.58
-      if (land?.tone === 'desert') height += 0.2
-      if (land?.tone === 'africa') height += 0.14
-      if (land?.id === 'fertile-crescent') height += 0.12
+      height = 0.78 + noise * 0.55 + hills * 0.72
+      if (land?.tone === 'highland') height += 0.5
+      if (land?.tone === 'desert') height += 0.18
+      if (land?.tone === 'africa') height += 0.12
+      if (land?.id === 'fertile-crescent') height += 0.14
       height += mountains
+      if (sdf > -0.12 && sdf < shelf) height = WATER + 0.16 + Math.max(0, -sdf) * 1.8
       const desertRoll = hash2(Math.floor(lon * 8 + seed), Math.floor(lat * 8 - seed))
 
       if (river < riverWidth) {
@@ -255,13 +270,14 @@ export function createGeoWorld(bounds, climate = {}) {
       for (let x = 0; x < n; x += 1) {
         let sum = 0
         let count = 0
-        for (let dz = -1; dz <= 1; dz += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
+        for (let dz = -2; dz <= 2; dz += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
             const nx = x + dx
             const nz = z + dz
             if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue
-            sum += rawHeights[nz * n + nx]
-            count += 1
+            const weight = 1 / (1 + Math.abs(dx) + Math.abs(dz))
+            sum += rawHeights[nz * n + nx] * weight
+            count += weight
           }
         }
         const i = z * n + x
@@ -319,7 +335,6 @@ const fallback = createGeoWorld(
   { west: 8, east: 54, south: 22, north: 46 },
   { desert: 0.3, forest: 0.3, relief: 1, vegetation: 0.45, seed: 1 },
 )
-fallback.buildField()
 
 export const lonLatToWorld = fallback.lonLatToWorld
 export const latLonToWorld = fallback.latLonToWorld

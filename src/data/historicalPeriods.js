@@ -176,15 +176,26 @@ export function getPeriodForJourney(journeyId) {
 }
 
 export function boundsForJourney(period, journey) {
-  const box = { ...period.bounds }
+  let west = Number.POSITIVE_INFINITY
+  let east = Number.NEGATIVE_INFINITY
+  let south = Number.POSITIVE_INFINITY
+  let north = Number.NEGATIVE_INFINITY
   const add = (lat, lon) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
-    box.west = Math.min(box.west, lon)
-    box.east = Math.max(box.east, lon)
-    box.south = Math.min(box.south, lat)
-    box.north = Math.max(box.north, lat)
+    west = Math.min(west, lon)
+    east = Math.max(east, lon)
+    south = Math.min(south, lat)
+    north = Math.max(north, lat)
   }
   for (const point of journey?.points || []) add(point.lat, point.lon)
   for (const step of journey?.path || []) add(step[0], step[1])
-  return box
+  if (!Number.isFinite(west)) return { ...period.bounds }
+  const lonSpan = Math.max(0.62, east - west)
+  const latSpan = Math.max(0.62, north - south)
+  return {
+    west: west - lonSpan * 0.18,
+    east: east + lonSpan * 0.18,
+    south: south - latSpan * 0.18,
+    north: north + latSpan * 0.18,
+  }
 }
