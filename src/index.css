@@ -1351,6 +1351,128 @@ button {
   background: rgb(var(--c-bg));
 }
 
+.journey-map-2d {
+  display: flex;
+  flex-direction: column;
+}
+
+.journey-map-2d .journey-atlas {
+  flex: 1;
+  min-height: 0;
+}
+
+.map-boot-status,
+.map-mode-notice,
+.map-local-error {
+  font-family: var(--f-sans);
+  color: rgb(var(--c-ink));
+}
+
+.map-boot-status {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1.5rem;
+  background: rgba(var(--c-bg), 0.72);
+  backdrop-filter: blur(6px);
+  letter-spacing: 0.04em;
+}
+
+.map-mode-notice {
+  position: absolute;
+  left: 0.85rem;
+  top: 0.85rem;
+  bottom: auto;
+  z-index: 520;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: min(28rem, calc(100% - 1.7rem));
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(var(--c-ink), 0.12);
+  border-radius: 999px;
+  background: rgba(var(--c-surface), 0.88);
+  backdrop-filter: blur(8px);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  pointer-events: auto;
+}
+
+.map-mode-notice-corner {
+  left: auto;
+  right: 0.85rem;
+}
+
+.map-mode-notice button,
+.map-local-error-actions button {
+  appearance: none;
+  border: 1px solid rgba(var(--c-accent), 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(var(--c-ink));
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  padding: 0.28rem 0.7rem;
+}
+
+.map-mode-notice button:hover,
+.map-local-error-actions button:hover {
+  background: rgba(var(--c-accent), 0.14);
+}
+
+.map-local-error {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
+  min-height: 24rem;
+  padding: 1.5rem;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(var(--c-accent), 0.12), transparent 32%),
+    linear-gradient(160deg, rgb(var(--c-surface)), rgb(var(--c-bg)));
+}
+
+.map-local-error h2 {
+  margin: 0;
+  font-family: var(--f-serif);
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+  font-weight: 500;
+}
+
+.map-local-error p {
+  margin: 0;
+  max-width: 34rem;
+  color: rgba(var(--c-ink), 0.78);
+}
+
+.map-local-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.map-local-error-actions button.is-secondary {
+  border-color: rgba(var(--c-ink), 0.22);
+}
+
+.map-local-error-detail {
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+.map-error-boundary-host,
+.route-error-boundary-host {
+  display: contents;
+}
+
 .journey-map-canvas {
   display: block;
   width: 100%;

@@ -11,6 +11,10 @@ import { boundsForJourney, getPeriodForJourney } from '../data/historicalPeriods
 import { createTerrainPalette, pickSwatch } from './themeTerrain'
 import { computePathDistances } from './mapGeometry'
 import { getModernName } from '../data/historicalGeography'
+import {
+  pixelRatioForQuality,
+  rendererOptionsForQuality,
+} from './webglCapability'
 
 const HOME = new THREE.Vector3(34, 40, 38)
 const SUN = new THREE.Vector3(-24, 46, 20)
@@ -103,23 +107,40 @@ function biomeColor(biome, height, unit, colors) {
   return color
 }
 
-export function createDiorama(container, { onSelectWaypoint } = {}) {
+export function createDiorama(container, {
+  onSelectWaypoint,
+  onContextLost,
+  quality = 'full',
+} = {}) {
+  if (!container) {
+    throw new Error('Map container is missing.')
+  }
+
+  const optimized = quality === 'optimized'
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-48, 48, 32, -32, 0.1, 400)
   camera.position.copy(HOME)
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false,
-    powerPreference: 'high-performance',
-    failIfMajorPerformanceCaveat: false,
-  })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  renderer.shadowMap.enabled = true
+  let renderer
+  try {
+    renderer = new THREE.WebGLRenderer(rendererOptionsForQuality(quality))
+  } catch (error) {
+    const message = error?.message || 'Error creating WebGL context.'
+    throw new Error(message)
+  }
+
+  const gl = renderer.getContext()
+  if (!gl) {
+    renderer.dispose()
+    throw new Error('Error creating WebGL context.')
+  }
+
+  renderer.setPixelRatio(pixelRatioForQuality(quality))
+  renderer.shadowMap.enabled = !optimized
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.18
+  renderer.toneMappingExposure = optimized ? 1.08 : 1.18
   renderer.setClearColor(0x111315, 1)
   renderer.domElement.className = 'journey-map-canvas'
   renderer.domElement.setAttribute('aria-hidden', 'true')
@@ -144,13 +165,13 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
   controls.update()
 
-  const hemi = new THREE.HemisphereLight(0xf4f5e5, 0x647b66, 2.2)
+  const hemi = new THREE.HemisphereLight(0xf4f5e5, 0x647b66, optimized ? 1.8 : 2.2)
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(0xffedcf, 2.8)
+  const sun = new THREE.DirectionalLight(0xffedcf, optimized ? 2.1 : 2.8)
   sun.position.copy(SUN)
-  sun.castShadow = true
+  sun.castShadow = !optimized
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 })
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(optimized ? 512 : 1024, optimized ? 512 : 1024)
   scene.add(sun)
 
   const groundShadow = new THREE.Mesh(
@@ -204,7 +225,7 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   slabGroup.add(base)
 
   const waterMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(sizeX, sizeZ, 56, 56).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(sizeX, sizeZ, optimized ? 24 : 56, optimized ? 24 : 56).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({
       color: 0x71bfc1,
       roughness: 0.16,
@@ -214,8 +235,8 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     }),
   )
   waterMesh.position.y = water
-  waterMesh.receiveShadow = true
-  attachWaterWaves(waterMesh.material)
+  waterMesh.receiveShadow = !optimized
+  if (!optimized) attachWaterWaves(waterMesh.material)
   slabGroup.add(waterMesh)
 
   const dummy = new THREE.Object3D()
@@ -821,6 +842,46 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   }
   renderer.domElement.addEventListener('click', onClick)
 
+  let contextLost = false
+  let visibilityPaused = false
+  const notifyContextLost = () => {
+    try {
+      onContextLost?.()
+    } catch (error) {
+      console.error('Journey map context-lost handler failed', error)
+    }
+  }
+
+  function handleContextLost(event) {
+    event.preventDefault()
+    contextLost = true
+    window.cancelAnimationFrame(frameId)
+    frameId = 0
+    notifyContextLost()
+  }
+
+  function handleContextRestored() {
+    // Three.js resources are invalid after a hard context loss.
+    // Caller remounts or falls back; do not resume the old renderer.
+    contextLost = true
+    window.cancelAnimationFrame(frameId)
+    frameId = 0
+  }
+
+  function handleVisibilityChange() {
+    if (typeof document === 'undefined') return
+    visibilityPaused = document.visibilityState === 'hidden'
+    if (!visibilityPaused && !disposed && !contextLost && !frameId) {
+      frameId = window.requestAnimationFrame(tick)
+    }
+  }
+
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false)
+  renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false)
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
+
   const projected = new THREE.Vector3()
   function screenOf(object) {
     object.getWorldPosition(projected)
@@ -851,7 +912,14 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   const clock = new THREE.Clock()
   let labelPass = 0
   function tick() {
-    if (disposed) return
+    if (disposed || contextLost) {
+      frameId = 0
+      return
+    }
+    if (visibilityPaused) {
+      frameId = 0
+      return
+    }
     const elapsed = clock.getElapsedTime()
     if (followMotion && sampledRoute.length) {
       const target = traveler.position.clone()
@@ -865,7 +933,7 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
       const t = 1 - (1 - intro) ** 3
       slabGroup.scale.setScalar(0.97 + 0.03 * t)
     }
-    if (!REDUCE_MOTION) {
+    if (!REDUCE_MOTION && !optimized) {
       clouds.forEach((cloud, index) => {
         cloud.position.x += cloud.userData.speed * 0.012
         cloud.position.y += Math.sin(elapsed * 0.35 + index) * 0.003
@@ -877,8 +945,16 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
       if (shader) shader.uniforms.uWaterTime.value = elapsed
     }
     if ((labelPass += 1) % 4 === 0) declutterLabels()
-    renderer.render(scene, camera)
-    labelRenderer.render(scene, camera)
+    try {
+      renderer.render(scene, camera)
+      labelRenderer.render(scene, camera)
+    } catch (error) {
+      console.error('Journey map render failed', error)
+      contextLost = true
+      frameId = 0
+      notifyContextLost()
+      return
+    }
     frameId = window.requestAnimationFrame(tick)
   }
 
@@ -904,15 +980,39 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
     },
     resize,
     dispose() {
+      if (disposed) {
+        while (container.firstChild) container.removeChild(container.firstChild)
+        return
+      }
       disposed = true
+      contextLost = true
       window.cancelAnimationFrame(frameId)
+      frameId = 0
       observer.disconnect()
       renderer.domElement.removeEventListener('click', onClick)
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false)
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
+      }
       controls.dispose()
       clearWaypoints()
+      scene.traverse((object) => {
+        if (object.geometry) object.geometry.dispose?.()
+        const { material: mat } = object
+        if (Array.isArray(mat)) mat.forEach((entry) => entry?.dispose?.())
+        else mat?.dispose?.()
+      })
+      try {
+        const lose = renderer.getContext()?.getExtension?.('WEBGL_lose_context')
+        lose?.loseContext()
+      } catch {
+        // Context may already be gone.
+      }
       renderer.dispose()
       labelRenderer.domElement.remove()
       renderer.domElement.remove()
+      while (container.firstChild) container.removeChild(container.firstChild)
     },
   }
 }
