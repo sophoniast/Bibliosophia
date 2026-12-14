@@ -1,24 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { animate } from 'animejs'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { askReader } from '../lib/api'
 import { useTheme } from '../context/ThemeContext'
+import { readReadingPosition, readerHref } from '../lib/readingSession'
 
 const DAILY_VERSES = [
   {
     v: 'In the beginning was the Word, and the Word was with God...',
     ref: 'John 1:1',
-    ex: "The Greek term <span class='marker-highlight italic'>Logos (Λόγος)</span> implies not just spoken word, but the divine reason and structuring principle implicit in the cosmos.",
+    book: 'John',
+    chapter: 1,
+    verse: 1,
+    ex: 'The Greek term Logos names not only a spoken word, but the divine reason and structuring principle implicit in the cosmos. This sentence is commentary, not the verse.',
   },
   {
     v: 'And the earth was without form, and void; and darkness was upon the face of the deep.',
     ref: 'Genesis 1:2',
-    ex: "The Hebrew phrase <span class='marker-highlight italic'>Tohu wa-Bohu</span> describes a state of utter desolation, contrasting the divine order God brings through light.",
+    book: 'Genesis',
+    chapter: 1,
+    verse: 2,
+    ex: 'The Hebrew phrase tohu wa-bohu describes a state of desolation, set against the order God brings through light. This sentence is commentary, not the verse.',
   },
   {
     v: 'For with thee is the fountain of life: in thy light shall we see light.',
     ref: 'Psalm 36:9',
-    ex: "Light (<span class='marker-highlight italic'>'owr</span>) here is coupled with life, showing that divine revelation is the prerequisite for true human understanding.",
+    book: 'Psalms',
+    chapter: 36,
+    verse: 9,
+    ex: 'Light is coupled with life, so that revelation is the condition of understanding. This sentence is commentary, not the verse.',
   },
 ]
 
@@ -34,7 +44,7 @@ const MOBILE_MENU_POSITIONS = [
   { x: 0, y: 292 },
 ]
 
-function HomePage({ initialModule = null }) {
+function HomePage() {
   const navigate = useNavigate()
   const { mode, themeName, themes, toggleMode, setThemeName } = useTheme()
   const galaxyRef = useRef(null)
@@ -58,9 +68,8 @@ function HomePage({ initialModule = null }) {
   const [isThemePanelOpen, setIsThemePanelOpen] = useState(false)
   const [activeModule, setActiveModule] = useState(null)
   const [aiInput, setAiInput] = useState('')
-  const [aiOutput, setAiOutput] = useState(
-    '"Welcome, seeker of truth. What scripture shall we illuminate today to draw closer to Christ?"',
-  )
+  const [aiOutput, setAiOutput] = useState('')
+  const savedPosition = useMemo(() => readReadingPosition(), [])
 
   const activeVerse = useMemo(() => {
     const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000)
@@ -166,7 +175,7 @@ function HomePage({ initialModule = null }) {
       })
     }
 
-    MENU_CONFIG.forEach((config, index) => {
+    ;[].forEach((config, index) => {
       const mobilePosition = MOBILE_MENU_POSITIONS[index] || { x: 0, y: 0 }
       const wrapper = document.createElement('div')
       wrapper.className = 'glyph-wrapper is-menu'
@@ -238,28 +247,15 @@ function HomePage({ initialModule = null }) {
       })
     })
 
-    animate(titleRef.current, {
-      translateY: [60, 0],
-      opacity: [0, 1],
-      duration: 2000,
-      delay: 400,
-      ease: 'outExpo',
-    })
-    animate(taglineRef.current, {
-      translateY: [20, 0],
-      opacity: [0, 1],
-      duration: 1500,
-      delay: 900,
-      ease: 'outExpo',
-    })
-    animate(hintRef.current, {
-      opacity: [0, 1],
-      duration: 1500,
-      delay: 1300,
-      ease: 'outExpo',
-    })
-
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const loop = () => {
+      if (reducedMotion) return
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) loop()
+        }, { once: true })
+        return
+      }
       if (isLiteScene) {
         const now = window.performance.now()
         if (now - lastLiteFrameTimeRef.current < 66) {
@@ -384,11 +380,6 @@ function HomePage({ initialModule = null }) {
     }
   }, [activeModule])
 
-  useEffect(() => {
-    if (!initialModule) return
-    setActiveModule(initialModule)
-  }, [initialModule])
-
   const askScribeHandler = async () => {
     const question = aiInput.trim()
     if (!question) return
@@ -400,9 +391,9 @@ function HomePage({ initialModule = null }) {
       const result = await askReader({
         question,
         readingTitle: 'Selected Scripture',
-        selectedEntry: null,
+        reference: '',
       })
-      setAiOutput(result.answer.replace(/\n/g, '<br/>'))
+      setAiOutput(result.available ? result.answer : (result.reason || 'The study assistant is not available.'))
     } catch {
       setAiOutput('Error: Connection lost. The study assistant is currently unreachable.')
     }
@@ -411,7 +402,7 @@ function HomePage({ initialModule = null }) {
   return (
     <div className="uploaded-homepage">
       <style>{`
-        .theme-dock { display: none !important; }
+        .theme-dock { position: static; }
         .uploaded-homepage {
           min-height: 100vh;
           color: rgb(var(--c-text));
@@ -539,12 +530,12 @@ function HomePage({ initialModule = null }) {
           border-radius: 999px;
           opacity: 0.8;
         }
-        #scroll-engine { height: 250vh; }
+        #scroll-engine { height: 0; }
         #viewport {
           position: fixed;
-          inset: 0;
+          inset: var(--study-nav-height) 0 0 0;
           width: 100vw;
-          height: 100svh;
+          height: calc(100svh - var(--study-nav-height));
           perspective: 2000px;
           z-index: 10;
           pointer-events: none;
@@ -568,24 +559,50 @@ function HomePage({ initialModule = null }) {
           text-align: center;
         }
         #title {
-          color: rgb(var(--c-accent));
-          font-family: var(--f-serif);
-          font-size: clamp(4rem, 10vw, 7rem);
+          color: rgb(var(--c-accent-text));
+          font-family: var(--f-display);
+          font-size: clamp(3.2rem, 8vw, 5.5rem);
           font-style: italic;
-          letter-spacing: -0.05em;
-          opacity: 0;
-          filter: drop-shadow(0 25px 30px rgba(0,0,0,0.45));
+          letter-spacing: -0.04em;
+          opacity: 1;
           margin: 0;
         }
         #tagline {
-          color: rgba(var(--c-text), 0.4);
-          font-family: var(--f-mono);
-          font-size: 10px;
-          letter-spacing: 0.8em;
-          text-transform: uppercase;
-          margin-top: 1.5rem;
-          opacity: 0;
+          color: rgb(var(--c-text));
+          font-family: var(--f-serif);
+          font-size: clamp(1rem, 2vw, 1.25rem);
+          letter-spacing: 0.08em;
+          margin: 0.75rem 0 0;
+          opacity: 1;
         }
+        .hero-card {
+          pointer-events: auto;
+          width: min(40rem, calc(100% - 2rem));
+          padding: 1.5rem 1.25rem 1.25rem;
+          background: rgb(var(--c-bg));
+          border-top: 1px solid rgb(var(--c-accent));
+        }
+        .hero-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.75rem;
+          justify-content: center;
+          margin-top: 1.25rem;
+        }
+        .hero-actions a,
+        .hero-actions button {
+          min-height: 2.75rem;
+          padding: 0.55rem 0.9rem;
+          border: 1px solid rgb(var(--c-accent));
+          background: rgb(var(--c-bg));
+          color: rgb(var(--c-text));
+          font-family: var(--f-sans);
+        }
+        .daily-inline {
+          margin-top: 1.5rem;
+          text-align: left;
+        }
+        .daily-inline p { margin: 0.35rem 0; line-height: 1.6; }
         #hint {
           margin-top: 5rem;
           opacity: 0;
@@ -1180,15 +1197,26 @@ function HomePage({ initialModule = null }) {
       <div id="scroll-engine" />
 
       <div id="viewport">
-        <div className="galaxy-scene" id="galaxy" ref={galaxyRef} />
+        <div aria-hidden="true" className="galaxy-scene" id="galaxy" ref={galaxyRef} />
 
         <div id="hero">
-          <h1 id="title" ref={titleRef}>Bibliosophia</h1>
-          <p id="tagline" ref={taglineRef}>Sacred Glass Architecture</p>
-          <div id="hint" ref={hintRef}>
-            <div className="hint-line" />
-            <span className="hint-text">Scroll to Ascend</span>
+          <div className="hero-card">
+            <h1 id="title" ref={titleRef}>Bibliosophia</h1>
+            <p id="tagline" ref={taglineRef}>Scripture. Wisdom. Understanding.</p>
+            <div className="hero-actions">
+              <Link to={savedPosition ? readerHref(savedPosition) : '/reader'}>
+                {savedPosition ? `Continue reading ${savedPosition.book} ${savedPosition.chapter}:${savedPosition.verse}` : 'Read Scripture'}
+              </Link>
+              <Link to="/scribe">Ask about a passage</Link>
+            </div>
+            <section className="daily-inline">
+              <h2>{activeVerse.ref}</h2>
+              <p>{activeVerse.v}</p>
+              <p><strong>Commentary. </strong>{activeVerse.ex}</p>
+              <Link to={readerHref({ book: activeVerse.book, chapter: activeVerse.chapter, verse: activeVerse.verse, translation: 'kjv' })}>Read in context</Link>
+            </section>
           </div>
+          <div id="hint" ref={hintRef} hidden />
         </div>
       </div>
 

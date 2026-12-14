@@ -16,26 +16,47 @@ function ThemeDock() {
     <div className="theme-dock">
       {isPanelOpen ? (
         <div className="theme-dock-panel glass-panel">
-          {themes.map((theme) => {
-            const palette = theme[mode]
-            const isActive = activeTheme.id === theme.id
-
-            return (
-              <button
-                key={theme.id}
-                aria-label={theme.name}
-                className={`theme-swatch${isActive ? ' active' : ''}`}
-                onClick={() => setThemeName(theme.id)}
-                style={{
-                  background: `linear-gradient(135deg, ${palette.bg}, ${palette.accent})`,
-                }}
-                title={`${theme.name} — ${theme.description}`}
-                type="button"
-              >
-                <span className="theme-swatch-label">{theme.name.replace(/^The\s+/i, '')}</span>
-              </button>
-            )
-          })}
+          <div className="theme-dock-group">
+            <span>Study themes</span>
+            {themes.filter((theme) => theme.featured).map((theme) => {
+              const palette = theme[mode]
+              const isActive = activeTheme.id === theme.id
+              return (
+                <button
+                  key={theme.id}
+                  aria-pressed={isActive}
+                  className={`theme-choice${isActive ? ' active' : ''}`}
+                  onClick={() => setThemeName(theme.id)}
+                  type="button"
+                >
+                  <i style={{ background: palette.accent }} />
+                  {theme.name}
+                </button>
+              )
+            })}
+          </div>
+          <div className="theme-dock-group">
+            <span>More themes</span>
+            {themes.filter((theme) => !theme.featured).map((theme) => {
+              const palette = theme[mode]
+              const isActive = activeTheme.id === theme.id
+              return (
+                <button
+                  key={theme.id}
+                  aria-label={theme.name}
+                  className={`theme-swatch${isActive ? ' active' : ''}`}
+                  onClick={() => setThemeName(theme.id)}
+                  style={{
+                    background: `linear-gradient(135deg, ${palette.bg}, ${palette.accent})`,
+                  }}
+                  title={`${theme.name} — ${theme.description}`}
+                  type="button"
+                >
+                  <span className="theme-swatch-label">{theme.name.replace(/^The\s+/i, '')}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       ) : null}
       <div className="theme-dock-controls glass-panel">

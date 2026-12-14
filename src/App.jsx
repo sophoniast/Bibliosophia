@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy, useState } from 'react'
-import { BookOpenText, Compass, Home, Menu, PenLine, X } from 'lucide-react'
+import { Component, Suspense, lazy } from 'react'
+import { BookOpenText, Compass, Home, Library, PenLine } from 'lucide-react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
@@ -8,49 +8,45 @@ import ThemeDock from './components/ThemeDock'
 const HomePage = lazy(() => import('./pages/HomePage'))
 const MapReaderPage = lazy(() => import('./pages/MapReaderPage'))
 const BibleReaderPage = lazy(() => import('./pages/BibleReaderPage'))
+const ScribePage = lazy(() => import('./pages/ScribePage'))
+const LibraryPage = lazy(() => import('./pages/LibraryPage'))
 
 const appNavItems = [
-  { to: '/', label: 'Hub', shortLabel: 'Hub', icon: Home },
-  { to: '/reader', label: 'Read', shortLabel: 'Read', icon: BookOpenText },
-  { to: '/map', label: 'Map', shortLabel: 'Map', icon: Compass },
-  { to: '/scribe', label: 'Scribe', shortLabel: 'Scribe', icon: PenLine },
+  { to: '/', label: 'Hub', icon: Home, end: true },
+  { to: '/reader', label: 'Read', icon: BookOpenText },
+  { to: '/map', label: 'Atlas', icon: Compass },
+  { to: '/scribe', label: 'Scribe', icon: PenLine },
+  { to: '/library', label: 'Library', icon: Library },
 ]
 
-function AppMenu() {
+function StudyNav() {
   const location = useLocation()
-  const [isOpen, setIsOpen] = useState(false)
-  const activeItem = appNavItems.find((item) => (
-    item.to === '/'
-      ? location.pathname === '/'
-      : location.pathname.startsWith(item.to)
-  )) || appNavItems[0]
 
   return (
-    <div className={`app-menu ${isOpen ? 'open' : ''}`}>
-      <button
-        aria-expanded={isOpen}
-        aria-label={isOpen ? 'Close app menu' : 'Open app menu'}
-        className="app-menu-trigger"
-        onClick={() => setIsOpen((value) => !value)}
-        type="button"
-      >
-        {isOpen ? <X size={18} /> : <Menu size={18} />}
-        <span>{activeItem.shortLabel}</span>
-      </button>
-      <nav aria-label="App sections" className="app-menu-panel">
-        {appNavItems.map((item) => (
-          <NavLink
-            key={item.to}
-            className={({ isActive }) => `app-menu-link${isActive ? ' active' : ''}`}
-            onClick={() => setIsOpen(false)}
-            to={item.to}
-          >
-            <item.icon size={18} />
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
+    <header className="study-nav">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <NavLink className="study-nav-mark" end to="/">Bibliosophia</NavLink>
+      <nav aria-label="Study sections" className="study-nav-links">
+        {appNavItems.map((item) => {
+          const active = item.end
+            ? location.pathname === item.to
+            : location.pathname.startsWith(item.to)
+          return (
+            <NavLink
+              aria-current={active ? 'page' : undefined}
+              className={active ? 'active' : ''}
+              end={item.end}
+              key={item.to}
+              to={item.to}
+            >
+              <item.icon aria-hidden="true" size={16} />
+              <span>{item.label}</span>
+            </NavLink>
+          )
+        })}
       </nav>
-    </div>
+      <ThemeDock />
+    </header>
   )
 }
 
@@ -114,17 +110,19 @@ function App() {
       <ThemeProvider>
         <BrowserRouter>
           <AmbientBackdrop />
-          <AppMenu />
-          <ThemeDock />
+          <StudyNav />
           <RouteErrorBoundary>
-            <Suspense fallback={<div className="route-loading">Loading Bibliosophia...</div>}>
+            <Suspense fallback={<div className="route-loading" id="main-content">Loading Bibliosophia...</div>}>
+              <div id="main-content">
               <Routes>
                 <Route path="/" element={<HomePage />} />
-                <Route path="/scribe" element={<HomePage initialModule="mod-scribe" />} />
+                <Route path="/scribe" element={<ScribePage />} />
                 <Route path="/map" element={<MapReaderPage />} />
                 <Route path="/reader" element={<BibleReaderPage />} />
+                <Route path="/library" element={<LibraryPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </div>
             </Suspense>
           </RouteErrorBoundary>
         </BrowserRouter>

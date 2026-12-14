@@ -1,5 +1,109 @@
 export const THEMES = [
   createTheme({
+    id: 'obsidian',
+    name: 'Sacred Obsidian',
+    description: 'Night study',
+    featured: true,
+    heading: "'Goudy Bookletter 1911', serif",
+    scripture: "'Literata', 'Noto Serif', 'Noto Serif Hebrew', serif",
+    body: "'Inter', sans-serif",
+    tech: "'JetBrains Mono', monospace",
+    day: studyPalette({
+      bg: '#E9E6DF',
+      surface: '#F1EFE9',
+      text: '#282725',
+      textMuted: '#4A463F',
+      accent: '#80652E',
+      accentText: '#5C4818',
+    }),
+    night: studyPalette({
+      bg: '#101113',
+      surface: '#191A1D',
+      text: '#E5E2DB',
+      textMuted: '#C4C0B6',
+      accent: '#B89A57',
+      accentText: '#E4D3A1',
+    }),
+  }),
+  createTheme({
+    id: 'parchment',
+    name: 'Ancient Parchment',
+    description: 'Day study',
+    featured: true,
+    heading: "'Goudy Bookletter 1911', serif",
+    scripture: "'Literata', 'Noto Serif', 'Noto Serif Hebrew', serif",
+    body: "'Inter', sans-serif",
+    tech: "'JetBrains Mono', monospace",
+    day: studyPalette({
+      bg: '#E9E6DF',
+      surface: '#F1EFE9',
+      text: '#282725',
+      textMuted: '#4A463F',
+      accent: '#80652E',
+      accentText: '#5C4818',
+    }),
+    night: studyPalette({
+      bg: '#101113',
+      surface: '#191A1D',
+      text: '#E5E2DB',
+      textMuted: '#C4C0B6',
+      accent: '#B89A57',
+      accentText: '#E4D3A1',
+    }),
+  }),
+  createTheme({
+    id: 'abbey-stone',
+    name: 'Abbey Stone',
+    description: 'Stone and candle',
+    featured: true,
+    heading: "'Goudy Bookletter 1911', serif",
+    scripture: "'Literata', 'Noto Serif', 'Noto Serif Hebrew', serif",
+    body: "'Inter', sans-serif",
+    tech: "'JetBrains Mono', monospace",
+    day: studyPalette({
+      bg: '#E7E4DA',
+      surface: '#F3F0E8',
+      text: '#242522',
+      textMuted: '#3E403A',
+      accent: '#6E5E3A',
+      accentText: '#5A4C2E',
+    }),
+    night: studyPalette({
+      bg: '#242522',
+      surface: '#30312D',
+      text: '#E3E1D8',
+      textMuted: '#C8C4B8',
+      accent: '#B5A47B',
+      accentText: '#E7D7B0',
+    }),
+  }),
+  createTheme({
+    id: 'sanctuary',
+    name: 'Midnight Sanctuary',
+    description: 'Blue night',
+    featured: true,
+    heading: "'Goudy Bookletter 1911', serif",
+    scripture: "'Literata', 'Noto Serif', 'Noto Serif Hebrew', serif",
+    body: "'Inter', sans-serif",
+    tech: "'JetBrains Mono', monospace",
+    day: studyPalette({
+      bg: '#E7EBF0',
+      surface: '#F4F7FA',
+      text: '#17202B',
+      textMuted: '#3C4A5A',
+      accent: '#3E5874',
+      accentText: '#2C4158',
+    }),
+    night: studyPalette({
+      bg: '#10151D',
+      surface: '#18212D',
+      text: '#DFE5EC',
+      textMuted: '#C5CED8',
+      accent: '#A2B7CD',
+      accentText: '#D5E2EE',
+    }),
+  }),
+  createTheme({
     id: 'brick',
     name: 'The Exposed Brick',
     description: 'Terracotta & Cement',
@@ -111,25 +215,39 @@ export const THEMES = [
   }),
 ]
 
-export const DEFAULT_THEME = 'abbey'
+export const DEFAULT_THEME = 'obsidian'
 export const DEFAULT_MODE = 'night'
 
-function createTheme({ id, name, description, heading, body, tech, day, night }) {
+function createTheme({ id, name, description, featured = false, heading, scripture, body, tech, day, night }) {
   return {
     id,
     name,
     description,
+    featured,
     fonts: {
       heading,
       body,
       tech,
       display: heading,
       serif: heading,
+      scripture: scripture || body,
       sans: body,
       mono: tech,
     },
-    day: createPalette(day),
-    night: createPalette(night),
+    day: featured ? day : createPalette(day),
+    night: featured ? night : createPalette(night),
+  }
+}
+
+function studyPalette(colors) {
+  return {
+    warning: '#8C4A2F',
+    error: '#8E2F2F',
+    focus: colors.accentText || colors.accent,
+    disabled: colors.textMuted,
+    divider: colors.textMuted,
+    surfaceAlt: colors.surface,
+    ...colors,
   }
 }
 
@@ -141,5 +259,11 @@ function createPalette({ bg, text, accent }) {
     text,
     textMuted: text,
     accent,
+    accentText: accent,
+    warning: '#8C4A2F',
+    error: '#8E2F2F',
+    focus: accent,
+    disabled: text,
+    divider: text,
   }
 }
