@@ -150,8 +150,62 @@ Sources, also written in `public/dictionaries/ATTRIBUTION.txt`:
 
 The standalone dictionary app was not changed.
 
+## Hub rebuild after the owner’s review
+
+The owner did not approve a merge: the home page had bugs and had lost the design direction.
+
+### What the brief requires of the Hub
+
+From sections 1, 4, and 6 of the implementation brief:
+
+- The first visit should feel like opening a finely typeset book. The atmosphere should settle as soon as reading begins.
+- A returning reader reaches the last passage in one action.
+- From the first meaningful paint, show the wordmark and the subtitle “Scripture. Wisdom. Understanding.” “Sacred Glass Architecture” is retired as a subtitle; its visual influence (glass, charcoal, gold, letters) stays.
+- A quiet Read Scripture action is usable immediately. Returning readers see Continue reading and their saved reference.
+- The introduction can be replayed or skipped. Scrolling is not required to understand the site.
+- Decorative letters stay out of the accessibility tree and out of the type.
+- The letter constellation is the signature first-visit effect. It is restrained, skippable, static under reduced motion, and paused when the tab is hidden. No forced scroll.
+- Below the opening: the daily KJV passage, its reference, Read in context, commentary labeled separately and linked only when a source exists, then only real recent passages and notes. No empty grids, invented activity, or progress counters.
+- Duplicate controls fold into the shared navigation.
+- Charcoal and muted gold, a distinctive serif wordmark, generous space, fine rules. Not a dashboard, not pills, not nested cards, not neon or heavy shadow.
+- Obsidian and Parchment remain the night and day study atmospheres. Gold marks a reference or a fine rule.
+
+### Gaps in the Hub the owner reviewed
+
+| Brief | What was on the page |
+|---|---|
+| Title page of a book | A centered landing card on top of the old constellation engine |
+| Distinctive wordmark | The large title had left Goudy; phone landscape clipped it entirely |
+| Clear space around the type | Letters crossed the gold rule and the subtitle |
+| One reading action | Read Scripture sat beside “Ask about a passage,” which duplicated Scribe |
+| Continue with the saved reference | Implemented, but buried in the card with the daily verse |
+| Replay or skip the introduction | Neither control existed |
+| Daily passage below the opening | A truncated verse lived inside the opening card |
+| Commentary labeled, source only if real | The gloss said “this sentence is commentary” and had no source distinction |
+| Recent notes only when they exist | The section was missing |
+| Shared navigation only | A second theme panel floated on the Hub, with a glow on the active swatch |
+| No forced scroll | Mobile CSS still set a 230svh scroll engine |
+| Reduced motion is a finished still | The loop stopped, but letters stayed piled at the center |
+
+### Bugs found and fixed
+
+1. Phone landscape clipped the wordmark so the page opened on the subtitle.
+2. Decorative letters overlapped the rule and subtitle.
+3. A crosshair cursor covered the whole Hub.
+4. Dead modules remained mounted: a fake Genesis reader, a cartography placeholder, and a Scribe overlay.
+5. The Hub theme panel duplicated the navigation theme control.
+6. The daily John line was cut off with an ellipsis.
+7. The introduction could not be skipped or replayed, and the idle motion did not pause when the tab was hidden.
+8. Reduced motion did not produce a composed still life around the type.
+9. “Ask about a passage” competed with the single reading action.
+10. No path from the Hub to real saved notes.
+
+The Hub is now a title page. The Goudy wordmark, subtitle, and one reading action sit on an opaque plate. Letters form a ring behind that plate, hidden from assistive technology. Skip and Replay control a short settle. The full daily KJV verse, its reference, Read in context, and a labeled editorial gloss sit below the opening. Saved notes appear only when they exist. The second theme panel, dead modules, and scroll engine are gone.
+
+Checked in headless Chrome: 1440×900, 768×1024, 1024×768, 390×844, 844×390, plus Obsidian night and Parchment day. The wordmark, subtitle, and Read Scripture were present in each. Physical devices remain UNVERIFIED.
+
+`npm test` after this rebuild: PASS, 27 tests. `npm run lint`: PASS. `npm run build`: PASS. The Hub script fell from about 38 kB to 5 kB.
+
 ## Decision
 
-READY FOR REVIEW.
-
-The type, orientation, and dictionary follow-up is on the same branch. `npm test` passed (22 tests). `npm run lint` passed. `npm run build` passed. Do not merge yet. Still outstanding: a live study assistant, a measured frame rate, a forced WebGL failure, and a pass on a physical iPhone or iPad. Strong’s digital text is CC-BY-SA (Open Scriptures), noted above. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.
+REQUIRES FURTHER WORK before a merge. The owner has not approved one. The Hub has been rebuilt toward the brief and is ready for another look. Still outstanding: a live study assistant, a measured frame rate, a forced WebGL failure, and a pass on a physical iPhone or iPad. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.
