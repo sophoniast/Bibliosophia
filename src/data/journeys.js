@@ -111,6 +111,9 @@ export const JOURNEYS = [
     id: 'exodus',
     title: 'The Exodus from Egypt',
     books: 'Exodus, Leviticus, Numbers',
+    certainty: 'proposed',
+    certaintyNote:
+      'This line is one proposed reconstruction. Scripture names Egypt, the wilderness, Sinai, and the plains of Moab, but it does not fix every coordinate. The mountain’s location and the sea crossing remain disputed, and this dataset does not contain an alternate surveyed path.',
     description:
       'The departure from Egypt, the wilderness journey, and the covenant geography of Sinai and Moab.',
     points: [

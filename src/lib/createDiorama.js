@@ -98,14 +98,18 @@ function biomeColor(biome, height, unit, colors) {
   return color
 }
 
-export function createDiorama(container, { onSelectWaypoint } = {}) {
+export function createDiorama(container, { onSelectWaypoint, onContextLost, onContextRestored } = {}) {
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-50, 50, 34, -34, 0.1, 400)
   camera.position.copy(HOME)
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  renderer.shadowMap.enabled = true
+  const constrained = typeof navigator !== 'undefined' && (
+    (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+    || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+  )
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, constrained || REDUCE_MOTION ? 1 : 2))
+  renderer.shadowMap.enabled = !constrained
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -114,6 +118,26 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   renderer.domElement.className = 'journey-map-canvas'
   renderer.domElement.setAttribute('aria-hidden', 'true')
   container.appendChild(renderer.domElement)
+
+  let contextLost = false
+  let frameId = 0
+  let disposed = false
+  const handleContextLost = (event) => {
+    event.preventDefault()
+    if (disposed) return
+    contextLost = true
+    window.cancelAnimationFrame(frameId)
+    frameId = 0
+    onContextLost?.()
+  }
+  const handleContextRestored = () => {
+    if (disposed) return
+    contextLost = false
+    onContextRestored?.()
+    if (!frameId) tick()
+  }
+  renderer.domElement.addEventListener('webglcontextlost', handleContextLost)
+  renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored)
 
   const labelRenderer = new CSS2DRenderer()
   labelRenderer.domElement.className = 'journey-map-labels'
@@ -138,9 +162,9 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xffedcf, 2.8)
   sun.position.copy(SUN)
-  sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 32, bottom: -32, near: 1, far: 140 })
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(constrained ? 512 : 1024, constrained ? 512 : 1024)
+  sun.castShadow = !constrained
   scene.add(sun)
 
   const slabGroup = new THREE.Group()
@@ -327,14 +351,12 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
   let currentPath = []
   let currentDistances = { distances: [0], total: 0 }
   let currentProgress = 0
-  let frameId = 0
-  let disposed = false
   let terrainReady = false
   let intro = REDUCE_MOTION ? 1 : 0
   let lastTubeAt = 0
   slabGroup.scale.set(0.94, 0.74, 0.94)
 
-  function shade(color, x, z, height) {
+  function shade(color, x, z, _height) {
     const light = SUN.clone().normalize()
     const epsilon = 0.4
     const slopeX = (sampleCell(x + epsilon, z).height - sampleCell(x - epsilon, z).height) / (2 * epsilon)
@@ -647,7 +669,11 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
 
   const clock = new THREE.Clock()
   function tick() {
-    if (disposed) return
+    if (disposed || contextLost) return
+    if (typeof document !== 'undefined' && document.hidden) {
+      frameId = 0
+      return
+    }
     const elapsed = clock.getElapsedTime()
     controls.update()
     if (intro < 1) {
@@ -666,10 +692,23 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
       const shader = waterMesh.material.userData.waterShader
       if (shader) shader.uniforms.uWaterTime.value = elapsed
     }
-    renderer.render(scene, camera)
-    labelRenderer.render(scene, camera)
+    try {
+      renderer.render(scene, camera)
+      labelRenderer.render(scene, camera)
+    } catch (error) {
+      contextLost = true
+      frameId = 0
+      onContextLost?.(error)
+      return
+    }
     frameId = window.requestAnimationFrame(tick)
   }
+
+  const handleVisibility = () => {
+    if (disposed || contextLost || document.hidden || frameId) return
+    tick()
+  }
+  document.addEventListener('visibilitychange', handleVisibility)
 
   rebuildTerrain()
   resize()
@@ -696,10 +735,24 @@ export function createDiorama(container, { onSelectWaypoint } = {}) {
       disposed = true
       window.cancelAnimationFrame(frameId)
       observer.disconnect()
+      document.removeEventListener('visibilitychange', handleVisibility)
       renderer.domElement.removeEventListener('click', onClick)
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost)
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored)
       controls.dispose()
       clearWaypoints()
+      scene.traverse((object) => {
+        object.geometry?.dispose?.()
+        const materials = object.material
+        if (Array.isArray(materials)) materials.forEach((item) => item.dispose?.())
+        else materials?.dispose?.()
+      })
       renderer.dispose()
+      try {
+        renderer.forceContextLoss?.()
+      } catch {
+        // Releasing the context is best-effort once the renderer is disposed.
+      }
       labelRenderer.domElement.remove()
       renderer.domElement.remove()
     },
