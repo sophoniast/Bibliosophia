@@ -1,36 +1,46 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate } from 'animejs'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { askReader } from '../lib/api'
 import { useTheme } from '../context/ThemeContext'
-import { readReadingPosition, readerHref } from '../lib/readingSession'
 
 const DAILY_VERSES = [
   {
-    v: 'In the beginning was the Word, and the Word was with God, and the Word was God.',
+    v: 'In the beginning was the Word, and the Word was with God...',
     ref: 'John 1:1',
-    book: 'John',
-    chapter: 1,
-    verse: 1,
-    ex: "The Greek term <span class='marker-highlight italic'>Logos (Λόγος)</span> names the divine self-expression, not only a spoken word. This is an editorial note, not the verse.",
+    ex: "The Greek term <span class='marker-highlight italic'>Logos (Λόγος)</span> implies not just spoken word, but the divine reason and structuring principle implicit in the cosmos.",
   },
   {
-    v: 'And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.',
+    v: 'And the earth was without form, and void; and darkness was upon the face of the deep.',
     ref: 'Genesis 1:2',
-    book: 'Genesis',
-    chapter: 1,
-    verse: 2,
-    ex: "The Hebrew phrase <span class='marker-highlight italic'>Tohu wa-Bohu</span> names desolation before God brings order through light. This is an editorial note, not the verse.",
+    ex: "The Hebrew phrase <span class='marker-highlight italic'>Tohu wa-Bohu</span> describes a state of utter desolation, contrasting the divine order God brings through light.",
   },
   {
     v: 'For with thee is the fountain of life: in thy light shall we see light.',
     ref: 'Psalm 36:9',
-    book: 'Psalms',
-    chapter: 36,
-    verse: 9,
-    ex: "Light is joined to life, so understanding is received rather than invented. This is an editorial note, not the verse.",
+    ex: "Light (<span class='marker-highlight italic'>'owr</span>) here is coupled with life, showing that divine revelation is the prerequisite for true human understanding.",
   },
 ]
+
+const FLOATING_VERSES = [
+  {
+    v: 'In the beginning was the Word, and the Word was with God, and the Word was God.',
+    ref: 'John 1:1',
+  },
+  {
+    v: 'And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.',
+    ref: 'Genesis 1:2',
+  },
+  {
+    v: 'For with thee is the fountain of life: in thy light shall we see light.',
+    ref: 'Psalm 36:9',
+  },
+]
+
+const ORIGINAL_HUB_THEMES = new Set([
+  'brick', 'ghost', 'charcoal', 'vantablack', 'steel', 'abbey',
+  'nightshade', 'amber', 'desert', 'orchard', 'alpenglow',
+])
 
 const MENU_CONFIG = [
   { id: 'READ', glyph: 'א', desc: 'Canonical Texts', x: -350, y: 150, mod: 'mod-read' },
@@ -52,6 +62,7 @@ function HomePage({ initialModule = null }) {
   const titleRef = useRef(null)
   const taglineRef = useRef(null)
   const hintRef = useRef(null)
+  const floatingVerseRef = useRef(null)
   const dailyCardRef = useRef(null)
   const nodeDataRef = useRef([])
   const ringDataRef = useRef([])
@@ -67,16 +78,17 @@ function HomePage({ initialModule = null }) {
 
   const [isThemePanelOpen, setIsThemePanelOpen] = useState(false)
   const [activeModule, setActiveModule] = useState(initialModule)
-  const savedPosition = useMemo(() => readReadingPosition(), [])
   const [aiInput, setAiInput] = useState('')
   const [aiOutput, setAiOutput] = useState(
     '"Welcome, seeker of truth. What scripture shall we illuminate today to draw closer to Christ?"',
   )
 
-  const activeVerse = useMemo(() => {
-    const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000)
-    return DAILY_VERSES[dayOfYear % DAILY_VERSES.length]
-  }, [])
+  const dayOfYear = useMemo(
+    () => Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000),
+    [],
+  )
+  const activeVerse = DAILY_VERSES[dayOfYear % DAILY_VERSES.length]
+  const floatingVerse = FLOATING_VERSES[dayOfYear % FLOATING_VERSES.length]
 
   useEffect(() => {
     isThemePanelOpenRef.current = isThemePanelOpen
@@ -116,11 +128,6 @@ function HomePage({ initialModule = null }) {
       return
     }
 
-    if (moduleId === 'mod-scribe') {
-      navigate('/scribe')
-      return
-    }
-
     isWarpedRef.current = true
     dailyCardRef.current?.classList.remove('visible')
     animate(galaxyRef.current?.querySelectorAll('.glyph-wrapper'), {
@@ -150,29 +157,35 @@ function HomePage({ initialModule = null }) {
     const galaxy = galaxyRef.current
     if (!galaxy) return undefined
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    isLiteSceneRef.current = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
+    isLiteSceneRef.current = window.matchMedia(
+      '(max-width: 900px), (pointer: coarse), (prefers-reduced-motion: reduce)',
+    ).matches
     const isLiteScene = isLiteSceneRef.current
 
     galaxy.innerHTML = ''
     nodeDataRef.current = []
     ringDataRef.current = []
 
-    const ringCount = isLiteScene ? 3 : 4
-    const letterCount = reducedMotion ? 64 : (isLiteScene ? 90 : 140)
+    const ringCount = isLiteScene ? 2 : 6
+    const letterCount = isLiteScene ? 28 : 150
 
     for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
       const ring = document.createElement('div')
       ring.className = 'uploaded-astrolabe-ring'
-      ring.style.width = '640px'
-      ring.style.height = '640px'
+      const size = isLiteScene ? 260 + ringIndex * 180 : 800 + ringIndex * 600
+      ring.style.width = `${size}px`
+      ring.style.height = `${size}px`
       galaxy.appendChild(ring)
 
       ringDataRef.current.push({
         el: ring,
-        rz: ringIndex * 14,
-        speedZ: 0.035 + ringIndex * 0.012,
-        baseZ: 0,
+        rx: Math.random() * 360,
+        ry: Math.random() * 360,
+        rz: Math.random() * 360,
+        speedX: (Math.random() - 0.5) * 0.1,
+        speedY: (Math.random() - 0.5) * 0.1,
+        speedZ: (Math.random() - 0.5) * 0.1,
+        baseZ: -500 - ringIndex * 800,
       })
     }
 
@@ -223,20 +236,24 @@ function HomePage({ initialModule = null }) {
       const inner = document.createElement('div')
       inner.className = 'glyph-inner ink-letter'
       inner.innerText = letter
-      const baseScale = isLiteScene ? 0.8 + Math.random() * 0.35 : 0.85 + Math.random() * 0.55
-      inner.style.fontSize = `${(isLiteScene ? 15 : 20) * baseScale}px`
-      inner.style.opacity = '0.82'
+      const baseScale = 0.5 + Math.random() * 1.5
+      inner.style.fontSize = `${20 * baseScale}px`
+      inner.style.opacity = 0.3 + Math.random() * 0.5
 
       wrapper.appendChild(inner)
       galaxy.appendChild(wrapper)
+
+      const theta = Math.random() * Math.PI * 2
+      const phi = Math.acos(Math.random() * 2 - 1)
+      const radius = 50 + Math.random() * 150
 
       nodeDataRef.current.push({
         el: wrapper,
         isMenu: false,
         innerEl: inner,
-        baseX: 0,
-        baseY: 0,
-        baseZ: 0,
+        baseX: radius * Math.sin(phi) * Math.cos(theta),
+        baseY: radius * Math.sin(phi) * Math.sin(theta),
+        baseZ: (isLiteScene ? -500 : -2000) + radius * Math.cos(phi),
         driftSpeedX: (Math.random() - 0.5) * 3,
         driftSpeedY: (Math.random() - 0.5) * 3,
         growthRate: 1 + Math.random() * 3,
@@ -244,117 +261,34 @@ function HomePage({ initialModule = null }) {
       })
     })
 
-    const titleHole = () => {
-      const viewport = document.getElementById('viewport')
-      const blocks = ['#title', '#tagline', '.hub-continue', '#hint']
-        .map((selector) => document.querySelector(selector))
-        .filter(Boolean)
-      const frame = viewport?.getBoundingClientRect()
-      if (!frame || blocks.length === 0) {
-        return { safeX: 220, safeY: 120, maxX: 400, maxY: 280 }
-      }
-      const cx = frame.left + frame.width / 2
-      const cy = frame.top + frame.height / 2
-      const rects = blocks.map((block) => block.getBoundingClientRect())
-      return {
-        safeX: Math.max(...rects.map((rect) => Math.max(rect.right - cx, cx - rect.left))) + 48,
-        safeY: Math.max(...rects.map((rect) => Math.max(rect.bottom - cy, cy - rect.top))) + 36,
-        maxX: frame.width / 2 - 18,
-        maxY: frame.height / 2 - 18,
-      }
-    }
-
-    const seatLetters = () => {
-      const hole = titleHole()
-      const letters = nodeDataRef.current.filter((node) => !node.isMenu)
-      const spanX = Math.max(0, hole.maxX - hole.safeX)
-      const spanY = Math.max(0, hole.maxY - hole.safeY)
-      letters.forEach((node, index) => {
-        const useSides = spanY < 22 || index % 4 >= 2
-        let x = 0
-        let y = 0
-        if (!useSides && spanY >= 22) {
-          const dir = index % 2 === 0 ? -1 : 1
-          y = dir * (hole.safeY + 14 + ((index * 37) % spanY))
-          const width = Math.max(hole.maxX * 2, 1)
-          x = ((index * 53) % Math.round(width)) - hole.maxX
-        } else if (spanX >= 22) {
-          const dir = index % 2 === 0 ? -1 : 1
-          x = dir * (hole.safeX + 14 + ((index * 41) % spanX))
-          const height = Math.max(hole.maxY * 2, 1)
-          y = ((index * 29) % Math.round(height)) - hole.maxY
-        }
-        const clear = Math.abs(x) >= hole.safeX || Math.abs(y) >= hole.safeY
-        const onScreen = Math.abs(x) <= hole.maxX && Math.abs(y) <= hole.maxY
-        if (!clear || !onScreen) {
-          node.baseX = hole.maxX + 80
-          node.baseY = 0
-          node.el.style.visibility = 'hidden'
-          return
-        }
-        node.el.style.visibility = 'visible'
-        node.baseX = x
-        node.baseY = y
-      })
-      return hole
-    }
-
-    const fitRings = (hole) => {
-      const radius = Math.hypot(hole.safeX, hole.safeY) + 28
-      ringDataRef.current.forEach((ring, index) => {
-        const size = (radius + index * 72) * 2
-        ring.el.style.width = `${size}px`
-        ring.el.style.height = `${size}px`
-        ring.el.style.border = '2px solid rgb(var(--c-accent) / 0.88)'
-      })
-    }
-
-    let sceneAlive = true
-    const reseat = () => {
-      if (!sceneAlive || !galaxy.isConnected) return null
-      const nextHole = seatLetters()
-      fitRings(nextHole)
-      return nextHole
-    }
-    reseat()
-    document.fonts?.ready.then(() => reseat())
-
-    if (reducedMotion) {
-      const paintStill = () => {
-        reseat()
-        ringDataRef.current.forEach((ring) => {
-          ring.el.style.transform = 'translate3d(-50%, -50%, 0)'
-          ring.el.style.opacity = '1'
-        })
-        nodeDataRef.current.forEach((node, index) => {
-          if (node.isMenu) {
-            const slot = index % 3
-            const x = (slot - 1) * Math.min(220, window.innerWidth * 0.22)
-            const y = Math.min(window.innerHeight * 0.4, 340)
-            node.el.style.transform = `translate3d(${x}px, ${y}px, 0)`
-            node.el.classList.add('active')
-            return
-          }
-          node.el.style.transform = `translate3d(${node.baseX}px, ${node.baseY}px, 0)`
-          if (node.innerEl) node.innerEl.style.opacity = '0.9'
-        })
-      }
-      paintStill()
-      document.fonts?.ready.then(() => paintStill())
-      return () => {
-        sceneAlive = false
-        window.cancelAnimationFrame(rafRef.current)
-        galaxy.innerHTML = ''
-      }
-    }
+    animate(titleRef.current, {
+      translateY: [60, 0],
+      opacity: [0, 1],
+      duration: 2000,
+      delay: 400,
+      ease: 'outExpo',
+    })
+    animate(taglineRef.current, {
+      translateY: [20, 0],
+      opacity: [0, 1],
+      duration: 1500,
+      delay: 900,
+      ease: 'outExpo',
+    })
+    animate(floatingVerseRef.current, {
+      opacity: [0, 1],
+      duration: 1500,
+      delay: 1100,
+      ease: 'outExpo',
+    })
+    animate(hintRef.current, {
+      opacity: [0, 1],
+      duration: 1500,
+      delay: 1300,
+      ease: 'outExpo',
+    })
 
     const loop = () => {
-      if (document.hidden) {
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) loop()
-        }, { once: true })
-        return
-      }
       if (isLiteScene) {
         const now = window.performance.now()
         if (now - lastLiteFrameTimeRef.current < 66) {
@@ -380,9 +314,11 @@ function HomePage({ initialModule = null }) {
         ringDataRef.current.forEach((ring) => {
           const zMove = scrollPercent * (isLiteScene ? 900 : 7000)
           const z = ring.baseZ + zMove
-          ring.rz += ring.speedZ * (isLiteScene ? 0.35 : 1)
-          ring.el.style.transform = `translate3d(-50%, -50%, ${z}px) rotateZ(${ring.rz}deg)`
-          ring.el.style.opacity = Math.max(0, 1 - scrollPercent * 1.2)
+          ring.rx += ring.speedX * (isLiteScene ? 0.2 : 1)
+          ring.ry += ring.speedY * (isLiteScene ? 0.2 : 1)
+          ring.rz += ring.speedZ * (isLiteScene ? 0.2 : 1)
+          ring.el.style.transform = `translate3d(-50%, -50%, ${z}px) rotateX(${ring.rx}deg) rotateY(${ring.ry}deg) rotateZ(${ring.rz}deg)`
+          ring.el.style.opacity = Math.max(0, 0.7 - scrollPercent * 1.2)
         })
 
         nodeDataRef.current.forEach((node) => {
@@ -422,7 +358,6 @@ function HomePage({ initialModule = null }) {
               node.el.classList.remove('active')
             }
 
-            node.el.style.opacity = easeOut > 0.08 ? '1' : '0'
             node.el.style.transform = `translate3d(${targetX}px, ${targetY}px, ${targetZ}px) rotateX(${finalRX}deg) rotateY(${finalRY}deg) rotateZ(${finalRZ}deg)`
           } else {
             const spreadMultiplier = 1 + scrollPercent * (isLiteScene ? 4 : 30)
@@ -431,7 +366,7 @@ function HomePage({ initialModule = null }) {
 
             const x = node.baseX * spreadMultiplier + driftX
             const y = node.baseY * spreadMultiplier + driftY
-            const z = node.baseZ + scrollPercent * (isLiteScene ? 220 : 420)
+            const z = node.baseZ + scrollPercent * (isLiteScene ? 600 : 6000)
 
             node.el.style.transform = `translate3d(${x}px, ${y}px, ${z}px)`
 
@@ -464,7 +399,6 @@ function HomePage({ initialModule = null }) {
     loop()
 
     return () => {
-      sceneAlive = false
       window.cancelAnimationFrame(rafRef.current)
       galaxy.innerHTML = ''
     }
@@ -479,34 +413,63 @@ function HomePage({ initialModule = null }) {
     }
   }, [activeModule])
 
+  useLayoutEffect(() => {
+    const node = document.querySelector('.uploaded-homepage')
+    if (!node) return
+    const hubTheme = themes.find((theme) => theme.id === (ORIGINAL_HUB_THEMES.has(themeName) ? themeName : 'abbey'))
+    const hubPalette = hubTheme?.[mode]
+    if (!hubPalette) return
+    const channels = (hex) => {
+      const normalized = hex.replace('#', '')
+      return `${Number.parseInt(normalized.slice(0, 2), 16)} ${Number.parseInt(normalized.slice(2, 4), 16)} ${Number.parseInt(normalized.slice(4, 6), 16)}`
+    }
+    node.style.setProperty('--c-bg', channels(hubPalette.bg))
+    node.style.setProperty('--c-surface', channels(hubPalette.surface || hubPalette.bg))
+    node.style.setProperty('--c-surface-alt', channels(hubPalette.surfaceAlt || hubPalette.bg))
+    node.style.setProperty('--c-text', channels(hubPalette.text))
+    node.style.setProperty('--c-text-muted', channels(hubPalette.textMuted || hubPalette.text))
+    node.style.setProperty('--c-accent', channels(hubPalette.accent))
+    node.style.setProperty('--f-display', "'Goudy Bookletter 1911', serif")
+    node.style.setProperty('--f-serif', "'Goudy Bookletter 1911', serif")
+    node.style.setProperty('--f-sans', "'Spectral', serif")
+    node.style.setProperty('--f-mono', "'JetBrains Mono', monospace")
+  }, [mode, themeName, themes])
+
   const askScribeHandler = async () => {
     const question = aiInput.trim()
     if (!question) return
 
-    setAiOutput("<span class='marker-highlight animate-pulse'>Asking…</span>")
+    setAiOutput("<span class='marker-highlight animate-pulse'>✨ Deciphering ancient texts...</span>")
+    setAiInput('')
 
     try {
       const result = await askReader({
         question,
         readingTitle: 'Selected Scripture',
-        reference: '',
+        selectedEntry: null,
       })
-      if (!result?.available || !result.answer) {
-        setAiOutput(result?.reason || 'The study assistant is not available. The draft is still here.')
-        return
-      }
-      setAiInput('')
       setAiOutput(result.answer.replace(/\n/g, '<br/>'))
     } catch {
-      setAiOutput('The study assistant could not be reached. The draft is still here.')
+      setAiOutput('Error: Connection lost. The study assistant is currently unreachable.')
     }
   }
 
   return (
     <div className="uploaded-homepage">
       <style>{`
-        .theme-dock { display: none !important; }
+        .theme-dock, .study-nav, .ambient-backdrop, .ambient-art, .ambient-vignette, .ambient-grain { display: none !important; }
+        #main-content { padding-top: 0 !important; }
         .uploaded-homepage {
+          --c-bg: 17 19 21;
+          --c-surface: 17 19 21;
+          --c-surface-alt: 17 19 21;
+          --c-text: 208 211 212;
+          --c-text-muted: 208 211 212;
+          --c-accent: 241 196 15;
+          --f-display: 'Goudy Bookletter 1911', serif;
+          --f-serif: 'Goudy Bookletter 1911', serif;
+          --f-sans: 'Spectral', serif;
+          --f-mono: 'JetBrains Mono', monospace;
           min-height: 100vh;
           color: rgb(var(--c-text));
           cursor: crosshair;
@@ -636,12 +599,9 @@ function HomePage({ initialModule = null }) {
         #scroll-engine { height: 250vh; }
         #viewport {
           position: fixed;
-          top: calc(var(--study-nav-height) + env(safe-area-inset-top));
-          right: 0;
-          bottom: 0;
-          left: 0;
-          width: 100%;
-          height: auto;
+          inset: 0;
+          width: 100vw;
+          height: 100svh;
           perspective: 2000px;
           z-index: 10;
           pointer-events: none;
@@ -657,6 +617,7 @@ function HomePage({ initialModule = null }) {
         #hero {
           position: absolute;
           inset: 0;
+          z-index: 4;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -664,52 +625,66 @@ function HomePage({ initialModule = null }) {
           pointer-events: none;
           text-align: center;
         }
-        .hub-title-plate {
-          position: relative;
-          z-index: 2;
-          pointer-events: none;
-          width: min(40rem, calc(100% - 1rem));
-          padding: 1.25rem 1.5rem 0.75rem;
-          background: transparent;
-        }
-        .hub-title-plate a,
-        .hub-title-plate button { pointer-events: auto; }
-        .hub-continue {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          min-height: 44px;
-          margin-top: 1.25rem;
-          padding: 0 0.25rem;
-          border-bottom: 1px solid rgb(var(--c-accent));
-          color: rgb(var(--c-text));
-          font-family: var(--f-mono);
-          font-size: 0.72rem;
-          letter-spacing: 0.16em;
-          text-transform: uppercase;
-        }
         #title {
           color: rgb(var(--c-accent));
-          font-family: "Goudy Bookletter 1911", var(--f-serif);
-          font-size: clamp(3.2rem, 8vw, 6.25rem);
+          font-family: var(--f-serif);
+          font-size: clamp(4rem, 10vw, 7rem);
           font-style: italic;
-          letter-spacing: -0.04em;
-          opacity: 1;
+          letter-spacing: -0.05em;
+          opacity: 0;
+          filter: drop-shadow(0 25px 30px rgba(0,0,0,0.45));
           margin: 0;
         }
         #tagline {
+          color: rgba(var(--c-text), 0.4);
+          font-family: var(--f-mono);
+          font-size: 10px;
+          letter-spacing: 0.8em;
+          text-transform: uppercase;
+          margin-top: 1.5rem;
+          opacity: 0;
+        }
+        .hub-floating-verse {
+          position: relative;
+          z-index: 2;
+          max-width: min(34rem, calc(100vw - 2.5rem));
+          margin: 1.35rem auto 0;
+          opacity: 0;
           color: rgb(var(--c-text));
-          font-family: var(--f-scripture, var(--f-serif));
-          font-variant-caps: all-small-caps;
-          font-size: clamp(0.95rem, 2vw, 1.15rem);
-          letter-spacing: 0.14em;
-          margin: 1rem auto 0;
-          max-width: 100%;
-          opacity: 1;
+          text-shadow: 0 0 10px rgb(var(--c-bg)), 0 0 22px rgb(var(--c-bg)), 0 0 36px rgb(var(--c-bg));
+          font-family: var(--f-serif);
+          font-style: italic;
+          font-size: clamp(1rem, 2.1vw, 1.25rem);
+          line-height: 1.45;
+          text-wrap: balance;
+        }
+        .hub-floating-verse-motion {
+          display: inline-block;
+          padding: 0.45rem 0.9rem 0.55rem;
+          background: rgb(var(--c-bg) / 0.9);
+          box-shadow: 0 0 28px 16px rgb(var(--c-bg) / 0.9);
+          animation: hubVerseFloat 7.5s ease-in-out infinite;
+        }
+        .hub-floating-verse cite {
+          display: block;
+          margin-top: 0.55rem;
+          color: rgba(var(--c-text), 0.55);
+          font-family: var(--f-mono);
+          font-style: normal;
+          font-size: 10px;
+          letter-spacing: 0.28em;
+          text-transform: uppercase;
+        }
+        @keyframes hubVerseFloat {
+          0%, 100% { transform: translate3d(0, 0, 40px); }
+          50% { transform: translate3d(0, -7px, 40px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hub-floating-verse-motion { animation: none; }
         }
         #hint {
-          margin-top: 1.5rem;
-          opacity: 1;
+          margin-top: 5rem;
+          opacity: 0;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -748,7 +723,7 @@ function HomePage({ initialModule = null }) {
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          color: rgb(var(--c-accent) / 0.82);
+          color: rgba(var(--c-accent), 0.3);
           font-family: var(--f-serif);
           display: flex;
           align-items: center;
@@ -759,7 +734,7 @@ function HomePage({ initialModule = null }) {
         }
         .ink-letter {
           font-weight: 700;
-          text-shadow: 0 0 12px rgb(var(--c-accent) / 0.45);
+          text-shadow: 0 0 15px rgba(var(--c-accent), 0.4);
         }
         .menu-inner {
           font-size: 64px;
@@ -878,10 +853,8 @@ function HomePage({ initialModule = null }) {
           top: 10%;
           left: 50%;
           transform: translateX(-50%) translateY(20px);
-          width: min(90%, 40rem);
-          max-width: 40rem;
-          max-height: min(70svh, 36rem);
-          overflow-y: auto;
+          width: 90%;
+          max-width: 700px;
           background: linear-gradient(135deg, rgba(var(--c-bg), 0.7) 0%, rgba(var(--c-bg), 0.95) 100%);
           backdrop-filter: blur(20px);
           border: 1px solid rgba(var(--c-accent), 0.2);
@@ -919,8 +892,8 @@ function HomePage({ initialModule = null }) {
           animation: uploadedPulse 1.4s infinite;
         }
         .verse-text {
-          font-size: clamp(1.2rem, 2.4vw, 1.7rem);
-          font-family: var(--f-scripture, var(--f-serif));
+          font-size: 2rem;
+          font-family: var(--f-sans);
           font-style: italic;
           color: rgba(var(--c-text), 0.9);
           line-height: 1.5;
@@ -1115,7 +1088,7 @@ function HomePage({ initialModule = null }) {
           position: absolute;
           top: 50%;
           left: 50%;
-          border: 2px solid rgb(var(--c-accent) / 0.88);
+          border: 1px solid rgba(var(--c-accent), 0.15);
           border-radius: 50%;
           transform-style: preserve-3d;
           pointer-events: none;
@@ -1126,18 +1099,9 @@ function HomePage({ initialModule = null }) {
           content: '';
           position: absolute;
           inset: 6px;
-          border: 1px solid rgb(var(--c-accent) / 0.45);
+          border: 1px dashed rgba(var(--c-text), 0.2);
           border-radius: 50%;
           opacity: 0.5;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .hint-text, .daily-dot, .blob, .uploaded-astrolabe-ring { animation: none !important; }
-        }
-        @media (max-height: 540px) {
-          #title { font-size: clamp(2.2rem, 7vw, 3.1rem); }
-          #hint { margin-top: 0.75rem; }
-          .hint-line { height: 1.5rem; }
-          .hub-title-plate { padding: 0.75rem 1rem 0.5rem; }
         }
         @media (max-width: 900px) {
           .uploaded-homepage {
@@ -1158,29 +1122,30 @@ function HomePage({ initialModule = null }) {
           }
           #viewport {
             position: fixed;
-            top: calc(var(--study-nav-height) + env(safe-area-inset-top));
-            right: 0;
-            bottom: 0;
-            left: 0;
-            height: auto;
+            inset: 0;
+            height: 100svh;
             perspective: 1200px;
           }
           #hero {
             justify-content: center;
-            padding: 0 1rem;
+            padding: 0 1.25rem;
           }
           #title {
-            font-size: clamp(2.6rem, 12vw, 4.2rem);
+            font-size: clamp(3rem, 16vw, 4.4rem);
             letter-spacing: 0;
           }
           #tagline {
-            max-width: 22rem;
-            font-size: 0.95rem;
-            line-height: 1.5;
-            letter-spacing: 0.12em;
+            max-width: 20rem;
+            font-size: 9px;
+            line-height: 1.8;
+            letter-spacing: 0.32em;
           }
           #hint {
             margin-top: 2rem;
+          }
+          .hub-floating-verse {
+            margin-top: 0.85rem;
+            font-size: 0.95rem;
           }
           .hint-line {
             height: 3rem;
@@ -1252,6 +1217,18 @@ function HomePage({ initialModule = null }) {
             background: rgba(var(--c-bg), 0.94);
           }
         }
+        @media (max-height: 520px) {
+          #title { font-size: clamp(2.1rem, 7vw, 3rem); }
+          #tagline { margin-top: 0.55rem; }
+          #hint { margin-top: 0.65rem; }
+          .hint-line { height: 1.4rem; }
+          .hint-text { margin-top: 0.45rem; }
+          .hub-floating-verse {
+            margin-top: 0.35rem;
+            font-size: 0.78rem;
+            line-height: 1.3;
+          }
+        }
       `}</style>
 
       <div className="noise-overlay" />
@@ -1285,7 +1262,7 @@ function HomePage({ initialModule = null }) {
           <div className="theme-divider" />
 
           <div className="theme-list">
-            {themes.map((theme) => {
+            {themes.filter((theme) => ORIGINAL_HUB_THEMES.has(theme.id)).map((theme) => {
               const palette = theme[mode]
               const isActive = theme.id === themeName
               return (
@@ -1315,19 +1292,20 @@ function HomePage({ initialModule = null }) {
       <div id="scroll-engine" />
 
       <div id="viewport">
-        <div aria-hidden="true" className="galaxy-scene" id="galaxy" ref={galaxyRef} />
+        <div className="galaxy-scene" id="galaxy" ref={galaxyRef} />
 
         <div id="hero">
-          <div className="hub-title-plate">
-            <h1 id="title" ref={titleRef}>Bibliosophia</h1>
-            <p id="tagline" ref={taglineRef}>Scripture. Wisdom. Understanding.</p>
-            <Link className="hub-continue" to={savedPosition ? readerHref(savedPosition) : '/reader'}>
-              {savedPosition ? `Continue reading ${savedPosition.book} ${savedPosition.chapter}:${savedPosition.verse}` : 'Read Scripture'}
-            </Link>
-            <div id="hint" ref={hintRef}>
-              <div className="hint-line" />
-              <span className="hint-text">Scroll to Ascend</span>
-            </div>
+          <h1 id="title" ref={titleRef}>Bibliosophia</h1>
+          <p id="tagline" ref={taglineRef}>Scripture. Wisdom. Understanding.</p>
+          <p className="hub-floating-verse" ref={floatingVerseRef}>
+            <span className="hub-floating-verse-motion">
+              {floatingVerse.v}
+              <cite>{floatingVerse.ref}</cite>
+            </span>
+          </p>
+          <div id="hint" ref={hintRef}>
+            <div className="hint-line" />
+            <span className="hint-text">Scroll to Ascend</span>
           </div>
         </div>
       </div>
@@ -1339,8 +1317,7 @@ function HomePage({ initialModule = null }) {
         </h4>
         <h2 className="verse-text">"{activeVerse.v}"</h2>
         <p className="verse-ref">{activeVerse.ref}</p>
-        <p className="verse-insight" dangerouslySetInnerHTML={{ __html: `<strong class="marker-highlight" style="font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;display:inline-block;margin-bottom:.55rem;">Editorial note</strong><br/>${activeVerse.ex}` }} />
-        <Link to={readerHref({ book: activeVerse.book, chapter: activeVerse.chapter, verse: activeVerse.verse, translation: 'kjv' })}>Read in context</Link>
+        <p className="verse-insight" dangerouslySetInnerHTML={{ __html: `<strong class="marker-highlight" style="font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;display:inline-block;margin-bottom:.55rem;">Exegesis</strong><br/>${activeVerse.ex}` }} />
       </div>
 
       <div className={`module-layer no-scrollbar ${activeModule === 'mod-scribe' ? 'active' : ''}`} id="mod-scribe">

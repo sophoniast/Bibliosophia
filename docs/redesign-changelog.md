@@ -264,3 +264,16 @@ Screenshots of the live original and the refined Hub: desktop 1440×900, tablet 
 ## Decision
 
 REQUIRES FURTHER WORK before a merge. The owner has not approved one. The Hub is the live page again, with the fixes above. Still outstanding: a live study assistant, a measured frame rate, a forced WebGL failure, and a pass on a physical iPhone or iPad. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.
+
+## Round 5 — original Hub, new subtitle, floating verse
+
+The home page is `main`’s page again: the same constellation, rings, scroll, daily card, theme droplet, and portals. Round 4’s plate, ring resize, Read/Continue action, and editorial-note label are gone.
+
+Two changes on that page:
+
+1. The subtitle reads “Scripture. Wisdom. Understanding.” in the original face: JetBrains Mono, 10px, uppercase, letter-spacing 0.8em (0.32em below 900px, which is `main`’s own rule).
+2. Directly under it, a verse of the day floats with a 7.5s vertical drift. The text is the full King James line, never an ellipsis, plus the reference. The day index is the same as the existing card: day-of-year modulo 3, in the order John 1:1, Genesis 1:2, Psalm 36:9. The scroll card still uses `main`’s shorter strings. `prefers-reduced-motion: reduce` stops the drift and leaves the verse still. A soft backdrop sits behind the verse only, so the letter field does not swallow the line. Phone portrait and landscape keep the wordmark, subtitle, verse, and “Scroll to Ascend” inside the screen.
+
+The newer study themes do not restyle this page. The hub paints with `main`’s fonts (Goudy Bookletter 1911 for the wordmark, JetBrains Mono for the subtitle) and The Abbey Stone palette, which is `main`’s default. The hub’s theme swatches are the original set. While the hub is open, the shared study navigation and the ambient layers are hidden, because `main`’s page is a full-screen scene. Reader, Atlas, Scribe, Library, and the dictionaries were not edited.
+
+`npm test`: PASS, 23 tests. `npm run lint`: PASS. `npm run build`: PASS. Screenshots: original live desktop, phone portrait, and phone landscape, plus the restored page at those sizes and one reduced-motion still. Simulated Chrome.
