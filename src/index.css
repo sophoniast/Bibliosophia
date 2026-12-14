@@ -93,6 +93,32 @@ html {
   box-shadow: inset 0 -2px 0 rgb(var(--c-accent));
 }
 
+@media (max-width: 480px) {
+  :root { --study-nav-height: 5.5rem; }
+  .study-nav {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0;
+  }
+  .study-nav-mark { font-size: 1rem; }
+  .study-nav-links {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    overflow: visible;
+    gap: 0;
+  }
+  .study-nav-links a {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding: 0.15rem 0.1rem;
+    min-height: 2.35rem;
+    font-size: 0.75rem;
+    gap: 0;
+  }
+  .study-nav-links svg { display: none; }
+}
+
 .study-nav .theme-dock {
   position: static;
   flex-direction: row;

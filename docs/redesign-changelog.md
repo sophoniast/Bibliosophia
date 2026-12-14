@@ -247,11 +247,19 @@ Not sure, and left close to the original: the scroll-to-ascend motion and the da
 7. The scene sat under the shared navigation.
 8. The Scribe portal could throw when no assistant answer existed.
 
+### Follow-up — letters, rings, and the phone navigation
+
+The first refined screenshots hid the signature. An opaque plate covered the center, the letters began about two thousand pixels back in Z, and the ring stroke used `rgba(var(--c-accent), …)`. The theme stores accent channels separated by spaces, so that comma form is invalid and the border computed to nothing. The page was a title on a blank field.
+
+The plate background is gone. Letters are seated in the open space around the wordmark, subtitle, and reading action, and any letter that would still cross that block is left off the screen. Rings are sized from that same clear area, drawn face-on with `rgb(var(--c-accent) / …)`, and they keep turning while the page is at the top. First paint and a few seconds later both show the rings and the letters, in Parchment and in Obsidian. Reduced motion paints the same rings and letters as a still, with the three portal marks below the title.
+
+On a screen 480px wide or narrower the shared navigation wraps. The five labels sit on their own row, the icons are hidden, and Library is fully on screen. Phone landscape stays on one row, and Library fits there too.
+
 ### Checks
 
 `npm test`: PASS, 23 tests. `npm run lint`: PASS. `npm run build`: PASS.
 
-Screenshots of the live original and the refined Hub: desktop 1440×900, tablet 768×1024 and 1024×768, phone 390×844 and 844×390, plus Obsidian night and a Parchment continue state. Simulated Chrome only.
+Screenshots of the live original and the refined Hub: desktop 1440×900, tablet 768×1024 and 1024×768, phone 390×844 and 844×390, plus Obsidian night. The follow-up recaptured the refined set at first paint and after a few seconds, in Parchment and Obsidian, and added a reduced-motion still. Simulated Chrome only.
 
 ## Decision
 

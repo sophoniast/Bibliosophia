@@ -158,26 +158,21 @@ function HomePage({ initialModule = null }) {
     nodeDataRef.current = []
     ringDataRef.current = []
 
-    const ringCount = isLiteScene ? 2 : 6
-    const letterCount = reducedMotion ? 36 : (isLiteScene ? 28 : 150)
+    const ringCount = isLiteScene ? 3 : 4
+    const letterCount = reducedMotion ? 64 : (isLiteScene ? 90 : 140)
 
     for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
       const ring = document.createElement('div')
       ring.className = 'uploaded-astrolabe-ring'
-      const size = isLiteScene ? 260 + ringIndex * 180 : 800 + ringIndex * 600
-      ring.style.width = `${size}px`
-      ring.style.height = `${size}px`
+      ring.style.width = '640px'
+      ring.style.height = '640px'
       galaxy.appendChild(ring)
 
       ringDataRef.current.push({
         el: ring,
-        rx: Math.random() * 360,
-        ry: Math.random() * 360,
-        rz: Math.random() * 360,
-        speedX: (Math.random() - 0.5) * 0.1,
-        speedY: (Math.random() - 0.5) * 0.1,
-        speedZ: (Math.random() - 0.5) * 0.1,
-        baseZ: -500 - ringIndex * 800,
+        rz: ringIndex * 14,
+        speedZ: 0.035 + ringIndex * 0.012,
+        baseZ: 0,
       })
     }
 
@@ -228,24 +223,20 @@ function HomePage({ initialModule = null }) {
       const inner = document.createElement('div')
       inner.className = 'glyph-inner ink-letter'
       inner.innerText = letter
-      const baseScale = 0.5 + Math.random() * 1.5
-      inner.style.fontSize = `${20 * baseScale}px`
-      inner.style.opacity = 0.3 + Math.random() * 0.5
+      const baseScale = isLiteScene ? 0.8 + Math.random() * 0.35 : 0.85 + Math.random() * 0.55
+      inner.style.fontSize = `${(isLiteScene ? 15 : 20) * baseScale}px`
+      inner.style.opacity = '0.82'
 
       wrapper.appendChild(inner)
       galaxy.appendChild(wrapper)
-
-      const theta = Math.random() * Math.PI * 2
-      const phi = Math.acos(Math.random() * 2 - 1)
-      const radius = 50 + Math.random() * 150
 
       nodeDataRef.current.push({
         el: wrapper,
         isMenu: false,
         innerEl: inner,
-        baseX: radius * Math.sin(phi) * Math.cos(theta),
-        baseY: radius * Math.sin(phi) * Math.sin(theta),
-        baseZ: (isLiteScene ? -500 : -2000) + radius * Math.cos(phi),
+        baseX: 0,
+        baseY: 0,
+        baseZ: 0,
         driftSpeedX: (Math.random() - 0.5) * 3,
         driftSpeedY: (Math.random() - 0.5) * 3,
         growthRate: 1 + Math.random() * 3,
@@ -253,22 +244,105 @@ function HomePage({ initialModule = null }) {
       })
     })
 
-    if (reducedMotion) {
-      nodeDataRef.current.forEach((node, index) => {
-        if (node.isMenu) {
-          const slot = index % 3
-          const x = (slot - 1) * Math.min(160, window.innerWidth * 0.28)
-          node.el.style.transform = `translate3d(${x}px, ${Math.min(210, window.innerHeight * 0.28)}px, 0)`
-          node.el.classList.add('active')
+    const titleHole = () => {
+      const viewport = document.getElementById('viewport')
+      const blocks = ['#title', '#tagline', '.hub-continue', '#hint']
+        .map((selector) => document.querySelector(selector))
+        .filter(Boolean)
+      const frame = viewport?.getBoundingClientRect()
+      if (!frame || blocks.length === 0) {
+        return { safeX: 220, safeY: 120, maxX: 400, maxY: 280 }
+      }
+      const cx = frame.left + frame.width / 2
+      const cy = frame.top + frame.height / 2
+      const rects = blocks.map((block) => block.getBoundingClientRect())
+      return {
+        safeX: Math.max(...rects.map((rect) => Math.max(rect.right - cx, cx - rect.left))) + 48,
+        safeY: Math.max(...rects.map((rect) => Math.max(rect.bottom - cy, cy - rect.top))) + 36,
+        maxX: frame.width / 2 - 18,
+        maxY: frame.height / 2 - 18,
+      }
+    }
+
+    const seatLetters = () => {
+      const hole = titleHole()
+      const letters = nodeDataRef.current.filter((node) => !node.isMenu)
+      const spanX = Math.max(0, hole.maxX - hole.safeX)
+      const spanY = Math.max(0, hole.maxY - hole.safeY)
+      letters.forEach((node, index) => {
+        const useSides = spanY < 22 || index % 4 >= 2
+        let x = 0
+        let y = 0
+        if (!useSides && spanY >= 22) {
+          const dir = index % 2 === 0 ? -1 : 1
+          y = dir * (hole.safeY + 14 + ((index * 37) % spanY))
+          const width = Math.max(hole.maxX * 2, 1)
+          x = ((index * 53) % Math.round(width)) - hole.maxX
+        } else if (spanX >= 22) {
+          const dir = index % 2 === 0 ? -1 : 1
+          x = dir * (hole.safeX + 14 + ((index * 41) % spanX))
+          const height = Math.max(hole.maxY * 2, 1)
+          y = ((index * 29) % Math.round(height)) - hole.maxY
+        }
+        const clear = Math.abs(x) >= hole.safeX || Math.abs(y) >= hole.safeY
+        const onScreen = Math.abs(x) <= hole.maxX && Math.abs(y) <= hole.maxY
+        if (!clear || !onScreen) {
+          node.baseX = hole.maxX + 80
+          node.baseY = 0
+          node.el.style.visibility = 'hidden'
           return
         }
-        const angle = (index / Math.max(1, letterCount)) * Math.PI * 2
-        const rx = Math.min(window.innerWidth, 980) * 0.42
-        const ry = Math.min(window.innerHeight, 760) * 0.38
-        node.el.style.transform = `translate3d(${Math.cos(angle) * rx}px, ${Math.sin(angle) * ry}px, 0)`
-        if (node.innerEl) node.innerEl.style.opacity = '0.35'
+        node.el.style.visibility = 'visible'
+        node.baseX = x
+        node.baseY = y
       })
+      return hole
+    }
+
+    const fitRings = (hole) => {
+      const radius = Math.hypot(hole.safeX, hole.safeY) + 28
+      ringDataRef.current.forEach((ring, index) => {
+        const size = (radius + index * 72) * 2
+        ring.el.style.width = `${size}px`
+        ring.el.style.height = `${size}px`
+        ring.el.style.border = '2px solid rgb(var(--c-accent) / 0.88)'
+      })
+    }
+
+    let sceneAlive = true
+    const reseat = () => {
+      if (!sceneAlive || !galaxy.isConnected) return null
+      const nextHole = seatLetters()
+      fitRings(nextHole)
+      return nextHole
+    }
+    reseat()
+    document.fonts?.ready.then(() => reseat())
+
+    if (reducedMotion) {
+      const paintStill = () => {
+        reseat()
+        ringDataRef.current.forEach((ring) => {
+          ring.el.style.transform = 'translate3d(-50%, -50%, 0)'
+          ring.el.style.opacity = '1'
+        })
+        nodeDataRef.current.forEach((node, index) => {
+          if (node.isMenu) {
+            const slot = index % 3
+            const x = (slot - 1) * Math.min(220, window.innerWidth * 0.22)
+            const y = Math.min(window.innerHeight * 0.4, 340)
+            node.el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+            node.el.classList.add('active')
+            return
+          }
+          node.el.style.transform = `translate3d(${node.baseX}px, ${node.baseY}px, 0)`
+          if (node.innerEl) node.innerEl.style.opacity = '0.9'
+        })
+      }
+      paintStill()
+      document.fonts?.ready.then(() => paintStill())
       return () => {
+        sceneAlive = false
         window.cancelAnimationFrame(rafRef.current)
         galaxy.innerHTML = ''
       }
@@ -306,11 +380,9 @@ function HomePage({ initialModule = null }) {
         ringDataRef.current.forEach((ring) => {
           const zMove = scrollPercent * (isLiteScene ? 900 : 7000)
           const z = ring.baseZ + zMove
-          ring.rx += ring.speedX * (isLiteScene ? 0.2 : 1)
-          ring.ry += ring.speedY * (isLiteScene ? 0.2 : 1)
-          ring.rz += ring.speedZ * (isLiteScene ? 0.2 : 1)
-          ring.el.style.transform = `translate3d(-50%, -50%, ${z}px) rotateX(${ring.rx}deg) rotateY(${ring.ry}deg) rotateZ(${ring.rz}deg)`
-          ring.el.style.opacity = Math.max(0, 0.7 - scrollPercent * 1.2)
+          ring.rz += ring.speedZ * (isLiteScene ? 0.35 : 1)
+          ring.el.style.transform = `translate3d(-50%, -50%, ${z}px) rotateZ(${ring.rz}deg)`
+          ring.el.style.opacity = Math.max(0, 1 - scrollPercent * 1.2)
         })
 
         nodeDataRef.current.forEach((node) => {
@@ -350,6 +422,7 @@ function HomePage({ initialModule = null }) {
               node.el.classList.remove('active')
             }
 
+            node.el.style.opacity = easeOut > 0.08 ? '1' : '0'
             node.el.style.transform = `translate3d(${targetX}px, ${targetY}px, ${targetZ}px) rotateX(${finalRX}deg) rotateY(${finalRY}deg) rotateZ(${finalRZ}deg)`
           } else {
             const spreadMultiplier = 1 + scrollPercent * (isLiteScene ? 4 : 30)
@@ -358,7 +431,7 @@ function HomePage({ initialModule = null }) {
 
             const x = node.baseX * spreadMultiplier + driftX
             const y = node.baseY * spreadMultiplier + driftY
-            const z = node.baseZ + scrollPercent * (isLiteScene ? 600 : 6000)
+            const z = node.baseZ + scrollPercent * (isLiteScene ? 220 : 420)
 
             node.el.style.transform = `translate3d(${x}px, ${y}px, ${z}px)`
 
@@ -391,6 +464,7 @@ function HomePage({ initialModule = null }) {
     loop()
 
     return () => {
+      sceneAlive = false
       window.cancelAnimationFrame(rafRef.current)
       galaxy.innerHTML = ''
     }
@@ -593,11 +667,13 @@ function HomePage({ initialModule = null }) {
         .hub-title-plate {
           position: relative;
           z-index: 2;
-          pointer-events: auto;
+          pointer-events: none;
           width: min(40rem, calc(100% - 1rem));
           padding: 1.25rem 1.5rem 0.75rem;
-          background: rgb(var(--c-bg));
+          background: transparent;
         }
+        .hub-title-plate a,
+        .hub-title-plate button { pointer-events: auto; }
         .hub-continue {
           display: inline-flex;
           align-items: center;
@@ -672,7 +748,7 @@ function HomePage({ initialModule = null }) {
           top: 50%;
           left: 50%;
           transform: translate(-50%, -50%);
-          color: rgba(var(--c-accent), 0.3);
+          color: rgb(var(--c-accent) / 0.82);
           font-family: var(--f-serif);
           display: flex;
           align-items: center;
@@ -683,7 +759,7 @@ function HomePage({ initialModule = null }) {
         }
         .ink-letter {
           font-weight: 700;
-          text-shadow: 0 0 15px rgba(var(--c-accent), 0.4);
+          text-shadow: 0 0 12px rgb(var(--c-accent) / 0.45);
         }
         .menu-inner {
           font-size: 64px;
@@ -1039,7 +1115,7 @@ function HomePage({ initialModule = null }) {
           position: absolute;
           top: 50%;
           left: 50%;
-          border: 1px solid rgba(var(--c-accent), 0.15);
+          border: 2px solid rgb(var(--c-accent) / 0.88);
           border-radius: 50%;
           transform-style: preserve-3d;
           pointer-events: none;
@@ -1050,7 +1126,7 @@ function HomePage({ initialModule = null }) {
           content: '';
           position: absolute;
           inset: 6px;
-          border: 1px dashed rgba(var(--c-text), 0.2);
+          border: 1px solid rgb(var(--c-accent) / 0.45);
           border-radius: 50%;
           opacity: 0.5;
         }
