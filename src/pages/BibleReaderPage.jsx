@@ -1,5 +1,12 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { READINGS } from '../data/readerContent'
+import { buildConcordance, pageRows } from '../lib/concordance'
+import { describeLanguageEntry, frequencyExplanation } from '../lib/studyLanguage'
+import { parsePassage } from '../lib/passageRef'
+import { browserStorage, readInitialReaderLocation, writeReadingPosition, writeReturnStudy } from '../lib/readingSession'
+import { upsertLibraryItem } from '../lib/libraryStore'
+import WordDictionaries from '../components/WordDictionaries'
 import { DEFAULT_TRANSLATION, FREE_BIBLE_TRANSLATIONS } from '../data/bibleCatalog'
 import { askReader, getPreferences, getReading, getReadings, getReaderState, savePreferences, saveReaderState, searchVerseImageLibrary, getVerseImageSources } from '../lib/api'
 import { hasSupabaseEnv } from '../lib/supabase'
@@ -73,15 +80,32 @@ function getGlossaryLine(entry) {
   return pieces.join(' · ')
 }
 
-function getOriginalLanguageRows(entry) {
-  if (!entry) return []
+function languageCode(language) {
+  if (language === 'Hebrew') return { lang: 'he', dir: 'rtl' }
+  if (language === 'Aramaic') return { lang: 'arc', dir: 'rtl' }
+  if (language === 'Greek') return { lang: 'grc', dir: 'ltr' }
+  return { lang: 'en', dir: 'ltr' }
+}
 
-  return [
-    { label: 'Root', value: entry.root },
-    { label: 'Greek', value: entry.greek, translit: entry.greekTranslit },
-    { label: 'Hebrew', value: entry.hebrew, translit: entry.hebrewTranslit },
-    { label: 'Aramaic', value: entry.aramaic, translit: entry.aramaicTranslit },
-  ].filter((row) => row.value)
+function getOriginalLanguageRows(entry) {
+  const described = describeLanguageEntry(entry)
+  if (!described.primary?.form) return []
+  return [{
+    label: described.primary.language,
+    value: described.primary.form,
+    translit: described.primary.translit,
+    ...languageCode(described.primary.language),
+  }]
+}
+
+function getRelatedLanguageRows(entry) {
+  return describeLanguageEntry(entry).related.map((item) => ({
+    label: item.language,
+    value: item.form,
+    translit: item.translit,
+    note: item.note,
+    ...languageCode(item.language),
+  }))
 }
 
 function enrichLexiconEntry(word, entry = {}) {
@@ -636,16 +660,24 @@ function buildWordStudyLibrary(readings) {
       return acc
     }, {})
 
+    const summary = buildConcordance(readings, {
+      query: word,
+      corpus: 'Embedded study sample',
+      edition: 'Local sample',
+      scope: 'Verses included with the loaded readings',
+      exhaustive: false,
+    })
     library[word] = enrichLexiconEntry(word, {
       lemma: lexiconEntry?.lemma || capitalizeWord(word),
       translit: lexiconEntry?.translit || word,
-      strongs: lexiconEntry?.strongs || 'ENG',
-      freq: lexiconEntry?.freq || occurrenceSet.occurrences.length,
+      strongs: lexiconEntry?.strongs || '',
+      freq: lexiconEntry?.freq || summary.occurrenceCount,
       def: lexiconEntry?.def || inferEnglishDefinition(word),
       biblicalNote: inferBiblicalNote(word, occurrenceSet.occurrences, lexiconEntry),
       distribution: lexiconEntry?.distribution || Object.entries(distributionMap).map(([label, value]) => ({ label, value })),
-      topVerses: lexiconEntry?.topVerses || occurrenceSet.occurrences.map((occurrence) => `${occurrence.book} ${occurrence.chapter}:${occurrence.verse}`),
-      concordance: occurrenceSet.occurrences,
+      topVerses: summary.rows.map((row) => `${row.book} ${row.chapter}:${row.verse}`),
+      concordance: summary.rows,
+      concordanceSummary: summary,
     })
   })
 
@@ -719,6 +751,8 @@ const getTooltipPosition = (rect) => {
 
 function BibleReaderPage() {
   const { mode, themeName, themes, toggleMode, setThemeName } = useTheme()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialLocation = useMemo(() => readInitialReaderLocation(window.location.search), [])
 
   const readingColumnRef = useRef(null)
   const notesTimerRef = useRef(null)
@@ -727,13 +761,21 @@ function BibleReaderPage() {
   const selectedBackgroundUrlRef = useRef('')
 
   const [readingList, setReadingList] = useState([])
-  const [book, setBook] = useState('John')
+  const [book, setBook] = useState(initialLocation.book)
   const [reading, setReading] = useState(null)
-  const [chapter, setChapter] = useState(1)
-  const [translation, setTranslation] = useState(DEFAULT_TRANSLATION)
-  const [focusVerse, setFocusVerse] = useState(1)
-  const [fontScale, setFontScale] = useState(1.5)
-  const [lineHeight, setLineHeight] = useState(1.8)
+  const [chapter, setChapter] = useState(initialLocation.chapter)
+  const [translation, setTranslation] = useState(initialLocation.translation || DEFAULT_TRANSLATION)
+  const [focusVerse, setFocusVerse] = useState(initialLocation.verse)
+  const [fontScale, setFontScale] = useState(1.25)
+  const [lineHeight, setLineHeight] = useState(1.7)
+  const pendingVerse = useRef(initialLocation.verse)
+  const [studyMode, setStudyMode] = useState(['read', 'study', 'research'].includes(initialLocation.mode) ? initialLocation.mode : 'study')
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [sourcesOpen, setSourcesOpen] = useState(false)
+  const [lookupValue, setLookupValue] = useState('')
+  const [lookupMessage, setLookupMessage] = useState('')
+  const [selectedTokenId, setSelectedTokenId] = useState('')
+  const [concordancePage, setConcordancePage] = useState(1)
   const [hasLoadedPreferences, setHasLoadedPreferences] = useState(false)
   const [tab, setTab] = useState('notes')
   const [notes, setNotes] = useState('')
@@ -771,9 +813,9 @@ function BibleReaderPage() {
       .then((items) => {
         if (cancelled || !Array.isArray(items)) return
         setReadingList(items)
-        if (items.length > 0 && !items.some((item) => item.book === book)) {
-          setBook(items[0].book)
-        }
+        setBook((current) => (
+          items.some((item) => item.book === current) ? current : (items[0]?.book || current)
+        ))
       })
       .catch(() => {})
 
@@ -788,8 +830,8 @@ function BibleReaderPage() {
     getPreferences()
       .then((preferences) => {
         if (cancelled) return
-        setFontScale(Number(preferences.fontScale || 1.5))
-        setLineHeight(Number(preferences.lineHeight || 1.8))
+        setFontScale(Number(preferences.fontScale || 1.25))
+        setLineHeight(Number(preferences.lineHeight || 1.7))
         setHasLoadedPreferences(true)
       })
       .catch(() => {
@@ -838,13 +880,18 @@ function BibleReaderPage() {
   useEffect(() => {
     let cancelled = false
 
-    setReading(null)
     getReading(book, chapter, translation)
       .then((nextReading) => {
         if (cancelled || !nextReading) return
         setReading(nextReading)
         setChapter(nextReading.chapter)
-        setFocusVerse(nextReading.verses[0]?.number || 1)
+        const wanted = pendingVerse.current
+        pendingVerse.current = null
+        setFocusVerse((current) => {
+          if (nextReading.verses.some((verse) => verse.number === wanted)) return wanted
+          if (nextReading.verses.some((verse) => verse.number === current)) return current
+          return nextReading.verses[0]?.number || 1
+        })
 
         const lexicon = nextReading.lexicon || {}
         const defaultWord =
@@ -1175,12 +1222,28 @@ function BibleReaderPage() {
       .then((state) => {
         setNotes(state.notes || '')
         setHighlightedTokens(normalizeHighlights(state.highlights || {}))
-        setSaveState(status)
+        if (String(nextNotes || '').trim()) {
+          upsertLibraryItem(browserStorage(), {
+            id: `note:${reading.key}`,
+            type: 'note',
+            book,
+            chapter,
+            verse: focusVerse,
+            translation,
+            reference: `${book} ${chapter}:${focusVerse}`,
+            title: 'Note',
+            excerpt: String(nextNotes).slice(0, 180),
+            body: nextNotes,
+            source: 'Saved on this device',
+            attribution: 'Personal note',
+          })
+        }
+        setSaveState(`${status} Saved on this device.`)
         if (notesTimerRef.current) window.clearTimeout(notesTimerRef.current)
         notesTimerRef.current = window.setTimeout(() => setSaveState(''), 2000)
       })
-      .catch(() => {
-        setSaveState('Save failed.')
+      .catch((error) => {
+        setSaveState(error?.message || 'Save failed. The draft is still in the editor.')
       })
   }
 
@@ -1368,7 +1431,8 @@ function BibleReaderPage() {
     const firstVerse = selectedVerses[0]
     const firstWord = splitText(firstVerse.text).map(cleanWord).find(Boolean)
     if (firstWord) setSelectedWordKey(firstWord)
-    setTab('analysis')
+    setStudyMode('study')
+    setTab('notes')
     document.querySelector('.reader-sidebar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     setSaveState('Opened study panel.')
   }
@@ -1668,27 +1732,95 @@ function BibleReaderPage() {
     if (!question || !reading) return
 
     setChatHistory((current) => [...current, { role: 'user', text: question }])
-    setChatHistory((current) => [...current, { role: 'assistant', text: 'Reading the passage and preparing an exegetical response...' }])
-    setAiQuestion('')
 
     askReader({
       question,
       readingTitle: reading.title,
-      selectedEntry,
+      reference: `${book} ${chapter}:${focusVerse}`,
+      passageText: selectedVerseText,
     })
       .then((payload) => {
+        if (!payload.available) {
+          setChatHistory((current) => [...current, { role: 'assistant', text: payload.reason }])
+          return
+        }
+        setAiQuestion('')
         setChatHistory((current) => [
-          ...current.slice(0, -1),
-          { role: 'assistant', text: payload.answer || 'I could not produce a response for that prompt yet.' },
+          ...current,
+          { role: 'assistant', text: `Generated analysis\n\n${payload.answer}` },
         ])
       })
       .catch(() => {
         setChatHistory((current) => [
-          ...current.slice(0, -1),
-          { role: 'assistant', text: 'Error: Connection lost. The study assistant is currently unreachable.' },
+          ...current,
+          { role: 'assistant', text: 'The study assistant could not be reached. The draft is still in the field.' },
         ])
       })
   }
+
+  function applyLookup(event) {
+    event.preventDefault()
+    const parsed = parsePassage(lookupValue)
+    if (!parsed.ok) {
+      const names = parsed.suggestions?.map((item) => item.book).slice(0, 6).join(', ')
+      setLookupMessage(names
+        ? `That reference is ambiguous. Try ${names}. The open passage is unchanged.`
+        : 'That reference could not be read. The open passage is unchanged.')
+      return
+    }
+    pendingVerse.current = parsed.verse
+    setBook(parsed.book)
+    setChapter(parsed.chapter)
+    setFocusVerse(parsed.verse)
+    setLookupValue('')
+    setLookupMessage('')
+  }
+
+  function rememberReturn() {
+    writeReturnStudy({
+      book,
+      chapter,
+      verse: focusVerse,
+      translation,
+      mode: studyMode,
+      word: selectedWordKey,
+    })
+  }
+
+  useEffect(() => {
+    if (!reading) return
+    writeReadingPosition({
+      book,
+      chapter,
+      verse: focusVerse,
+      translation,
+      mode: studyMode,
+      word: selectedWordKey,
+    })
+    const next = new URLSearchParams()
+    next.set('book', book)
+    next.set('chapter', String(chapter))
+    next.set('verse', String(focusVerse))
+    next.set('translation', translation)
+    next.set('mode', studyMode)
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+  }, [book, chapter, focusVerse, reading, searchParams, selectedWordKey, setSearchParams, studyMode, translation])
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      if (moreOpen) {
+        setMoreOpen(false)
+        return
+      }
+      if (!selectedVerseNumbers.length) return
+      const verseNumber = selectedVerseNumbers[0]
+      setSelectedVerseNumbers([])
+      document.getElementById(`verse-${verseNumber}`)?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [moreOpen, selectedVerseNumbers])
 
   if (!reading) {
     return (
@@ -1760,8 +1892,8 @@ function BibleReaderPage() {
           box-shadow: inset 0 0 150px rgba(0,0,0,0.25);
         }
         .reader-top-nav {
-          position: fixed;
-          top: 0;
+          position: sticky;
+          top: var(--study-nav-height);
           left: 0;
           width: 100%;
           z-index: 60;
@@ -1806,8 +1938,9 @@ function BibleReaderPage() {
         }
         .type-btn:hover { background: rgba(255,255,255,0.08); color: rgb(var(--c-accent)); }
         .reader-theme-ui {
+          display: none;
           position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 130;
-          display: flex; flex-direction: column; align-items: flex-end; gap: .75rem;
+          flex-direction: column; align-items: flex-end; gap: .75rem;
           max-width: calc(100vw - 2rem);
           pointer-events: none;
         }
@@ -1849,13 +1982,30 @@ function BibleReaderPage() {
         .reader-theme-swatch:not(.active) { transform: scale(.9); opacity:.6; }
         .reader-theme-swatch-inner { position:absolute; inset:2px; border-radius:999px; opacity:.8; }
         .reader-main-shell {
-          padding: 8rem 1.5rem 5rem;
+          padding: 1.25rem 1.5rem 6rem;
           max-width: 88rem;
           margin: 0 auto;
           position: relative;
           z-index: 10;
         }
-        .reader-hero { max-width: 46rem; margin-bottom: 4rem; }
+        .reader-hero { max-width: 46rem; margin-bottom: 1.5rem; }
+        .reader-two-column.is-read .reader-sidebar { display: none; }
+        .reader-two-column.is-read .reading-column { max-width: 68ch; }
+        .reading-column { max-width: 68ch; }
+        .type-btn.active { color: rgb(var(--c-accent-text)); }
+        .mode-btn, .text-button {
+          min-height: 2.75rem;
+          padding: 0.35rem 0.75rem;
+          border: 1px solid rgba(var(--c-text), 0.28);
+          background: rgb(var(--c-bg));
+          color: rgb(var(--c-text));
+          text-transform: capitalize;
+        }
+        .mode-btn.active { border-color: rgb(var(--c-accent)); color: rgb(var(--c-accent-text)); }
+        .concordance-hit { background: transparent; text-decoration: underline; text-decoration-color: rgb(var(--c-accent)); }
+        .is-selected-word { text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: rgb(var(--c-accent)); }
+        .verse-action-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .verse-action-button { min-height: 2.75rem; }
         .reader-kickers { display:flex; flex-wrap:wrap; gap:.75rem; margin-bottom:1.5rem; }
         .reader-chip {
           font-family: var(--f-mono);
@@ -1873,9 +2023,9 @@ function BibleReaderPage() {
           border-color: rgba(var(--c-text), 0.18);
         }
         .reader-book-title {
-          margin: 0 0 1.5rem;
+          margin: 0 0 0.75rem;
           font-family: var(--f-serif);
-          font-size: clamp(3.3rem, 8vw, 5.5rem);
+          font-size: clamp(2.2rem, 5vw, 3.4rem);
           line-height: 1.05;
           font-weight: 500;
           color: rgb(var(--c-text));
@@ -1893,8 +2043,8 @@ function BibleReaderPage() {
           border-radius: 0 .5rem .5rem 0;
         }
         .reader-divider {
-          border-top: 1px solid rgba(var(--c-text), 0.2);
-          margin: 0 0 4rem;
+          border-top: 1px solid rgba(var(--c-accent), 0.45);
+          margin: 0.4rem 0 1.25rem;
           box-shadow: 0 1px 0 rgba(255,255,255,0.04);
         }
         .reader-two-column {
@@ -1912,11 +2062,13 @@ function BibleReaderPage() {
           line-height: var(--user-line-height, 1.8);
         }
         .verse-paragraph {
-          margin: 0 0 .9rem;
-          font-family: var(--f-sans);
-          color: rgba(var(--c-text), 0.92);
-          text-shadow: 0 2px 10px rgb(var(--c-bg));
-          scroll-margin-top: 8rem;
+          margin: 0 0 0.85rem;
+          font-family: var(--f-scripture, 'EB Garamond', serif);
+          font-feature-settings: "liga", "kern", "onum", "calt";
+          font-variant-ligatures: common-ligatures;
+          color: rgb(var(--c-text));
+          text-shadow: none;
+          scroll-margin-top: 7rem;
           border-radius: .8rem;
           padding: .35rem .5rem;
           transition: background-color .2s ease, border-color .2s ease;
@@ -1939,6 +2091,24 @@ function BibleReaderPage() {
           text-transform: uppercase;
         }
         .verse-num {
+          font-variant-caps: all-small-caps;
+          font-feature-settings: "smcp", "onum";
+          font-size: 0.68em;
+          letter-spacing: 0.06em;
+          color: rgb(var(--c-accent-text));
+          margin-right: 0.35em;
+          vertical-align: 0.35em;
+        }
+        .drop-cap {
+          float: left;
+          font-family: var(--f-display);
+          font-size: 3.15em;
+          line-height: 0.78;
+          padding: 0.04em 0.08em 0 0;
+          color: rgb(var(--c-accent-text));
+        }
+        .reader-top-nav { background: rgb(var(--c-bg)); }
+        .verse-num-legacy {
           font-feature-settings: "sups" 1;
           vertical-align: super;
           font-size: .7em;
@@ -1991,7 +2161,7 @@ function BibleReaderPage() {
           gap: 1.15rem;
         }
         @media (min-width: 1100px) {
-          .reader-sidebar { position: sticky; top: 6rem; }
+          .reader-sidebar { position: sticky; top: 6rem; max-height: calc(100dvh - 7rem); overflow: auto; }
         }
         .reader-card {
           background:
@@ -2595,9 +2765,15 @@ function BibleReaderPage() {
           border-radius:1rem;
           color: rgba(var(--c-text), 0.6);
         }
-        @media (max-width: 900px) {
-          .reader-top-nav { padding: .75rem 1rem; }
-          .reader-main-shell { padding: 9rem 1rem 13rem; }
+        @media (max-width: 900px), (max-height: 540px) {
+          .reader-top-nav { position: static; padding: .55rem max(1rem, env(safe-area-inset-right)) .55rem max(1rem, env(safe-area-inset-left)); }
+          .reader-main-shell { padding: 0.75rem 1rem calc(5rem + env(safe-area-inset-bottom)); }
+          .reader-book-title { font-size: clamp(1.8rem, 6vw, 2.6rem); }
+          .reader-hero { margin-bottom: 0.6rem; }
+          .reader-kickers { display: none; }
+          .reader-book-subtitle { font-size: 1rem; }
+          .reader-two-column { gap: 1.25rem; }
+          .reader-sidebar { max-height: none; }
           .reader-theme-ui {
             right: 1rem;
             bottom: calc(5.25rem + env(safe-area-inset-bottom));
@@ -2607,14 +2783,13 @@ function BibleReaderPage() {
             max-width: calc(100vw - 2rem);
             border-radius: 1rem;
           }
-          .reader-book-title { font-size: 3.1rem; }
-          .verse-paragraph { font-size: calc(var(--user-font-size, 1.5rem) * .88); }
+          .verse-paragraph { font-size: calc(var(--user-font-size, 1.25rem) * .92); }
           .reader-card, .module-shell { padding: 1.1rem; }
           .selection-menu { gap:.45rem; }
           .verse-action-bar {
-            bottom: calc(13.5rem + env(safe-area-inset-bottom));
-            width: calc(100vw - 1.5rem);
-            max-height: calc(100vh - 15rem);
+            bottom: calc(0.75rem + env(safe-area-inset-bottom));
+            width: calc(100vw - 1.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+            max-height: min(46dvh, 16rem);
             overflow-y: auto;
           }
           .verse-image-panel {
@@ -2656,6 +2831,7 @@ function BibleReaderPage() {
           <select
             className="nav-select primary"
             onChange={(event) => {
+              pendingVerse.current = 1
               setBook(event.target.value)
               setChapter(1)
             }}
@@ -2666,7 +2842,7 @@ function BibleReaderPage() {
             ))}
           </select>
           <span style={{ color: 'rgba(var(--c-text),0.2)' }}>/</span>
-          <select className="nav-select" onChange={(event) => setChapter(Number(event.target.value))} value={chapter}>
+          <select className="nav-select" onChange={(event) => { pendingVerse.current = 1; setChapter(Number(event.target.value)) }} value={chapter}>
             {reading.availableChapters.map((chapterNumber) => (
               <option key={chapterNumber} value={chapterNumber}>Ch. {chapterNumber}</option>
             ))}
@@ -2691,6 +2867,28 @@ function BibleReaderPage() {
           </select>
         </div>
 
+        <form className="type-row" onSubmit={applyLookup}>
+          <label className="type-label" htmlFor="passage-lookup">Find</label>
+          <input
+            id="passage-lookup"
+            onChange={(event) => setLookupValue(event.target.value)}
+            placeholder="John 1:1"
+            value={lookupValue}
+          />
+          <button className="text-button" type="submit">Go</button>
+          <div className="type-group" role="group" aria-label="Reading mode">
+            {['read', 'study', 'research'].map((item) => (
+              <button
+                className={`mode-btn${studyMode === item ? ' active' : ''}`}
+                key={item}
+                onClick={() => setStudyMode(item)}
+                type="button"
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </form>
         <div className="type-row">
           <div className="type-group">
             <span className="type-label">Size</span>
@@ -2762,12 +2960,24 @@ function BibleReaderPage() {
             <span className="reader-chip muted">{reading.source?.translation || 'Free translation'}</span>
           </div>
           <h1 className="reader-book-title">{reading.title}</h1>
-          <p className="reader-book-subtitle">{reading.subtitle}</p>
+          {READINGS[book]?.subtitle && !/loaded from|unavailable|freely distributable/i.test(READINGS[book].subtitle) ? (
+            <p className="reader-book-subtitle">{READINGS[book].subtitle}</p>
+          ) : null}
+          <button className="text-button" onClick={() => setSourcesOpen((current) => !current)} type="button">
+            Edition & sources
+          </button>
+          {sourcesOpen ? (
+            <div className="reader-book-subtitle">
+              <p>{reading.source?.translation || 'Selected translation'} · {reading.source?.license || 'See the provider'} · {reading.source?.translationId === 'local' ? 'Local study sample' : 'bible-api.com'}.</p>
+              <p>A Strong’s identifier is shown only when the local lexicon card stores one. It does not make the surrounding notes a Strong’s article. Concordance counts cover the loaded sample, not an exhaustive index.</p>
+            </div>
+          ) : null}
+          {lookupMessage ? <p role="status">{lookupMessage}</p> : null}
         </header>
 
         <hr className="reader-divider" />
 
-        <div className="reader-two-column">
+        <div className={`reader-two-column is-${studyMode}`}>
           <article
             ref={readingColumnRef}
             className="reading-column"
@@ -2779,7 +2989,9 @@ function BibleReaderPage() {
             {reading.verses.map((verse, verseIndex) => (
               <p
                 className={`verse-paragraph ${selectedVerseNumbers.includes(verse.number) ? 'selected-verse' : ''}`}
+                id={`verse-${verse.number}`}
                 key={verse.number}
+                tabIndex={0}
                 onClick={(event) => {
                   const selection = window.getSelection()
                   if (selection && !selection.isCollapsed) {
@@ -2790,6 +3002,7 @@ function BibleReaderPage() {
               >
                 {verseIndex === 0 ? <span className="verse-label">Chapter {chapter}</span> : null}
                 <span className="verse-num">{verse.number}</span>
+                <span className={`verse-text${verseIndex === 0 ? ' is-opening' : ''}`}>
                 {splitText(verse.text).map((token, tokenIndex) => {
                   const clean = cleanWord(token)
                   const tokenId = `t-${verse.number}-${tokenIndex}`
@@ -2813,7 +3026,7 @@ function BibleReaderPage() {
 
                   return (
                     <span
-                      className={`text-token lexicon-word ${highlightColor ? 'eink-marker' : ''}`}
+                      className={`text-token lexicon-word ${highlightColor ? 'eink-marker' : ''} ${selectedTokenId === tokenId ? 'is-selected-word' : ''}`}
                       data-word={clean}
                       key={tokenId}
                       ref={(node) => {
@@ -2826,9 +3039,10 @@ function BibleReaderPage() {
                         if (selection && !selection.isCollapsed) {
                           return
                         }
-                        handleVerseSelect(verse.number, event.shiftKey)
                         setSelectedWordKey(clean)
-                        setTab('analysis')
+                        setSelectedTokenId(tokenId)
+                        setConcordancePage(1)
+                        setStudyMode((current) => (current === 'read' ? 'study' : current))
                       }}
                       onMouseEnter={(event) => {
                         if (!entry || !supportsHoverTooltips()) return
@@ -2842,10 +3056,16 @@ function BibleReaderPage() {
                       }}
                       onMouseLeave={() => setTooltip(null)}
                     >
-                      {token}
+                      {verseIndex === 0 && tokenIndex === 0 ? (
+                        <>
+                          <span className="drop-cap">{token.slice(0, 1)}</span>
+                          {token.slice(1)}
+                        </>
+                      ) : token}
                     </span>
                   )
                 })}
+                </span>
               </p>
             ))}
           </article>
@@ -2856,15 +3076,21 @@ function BibleReaderPage() {
                 <div>
                   <p className="reader-section-kicker">Study Tools</p>
                   <h3>Dictionary & Concordance</h3>
+                  <Link onClick={rememberReturn} to={`/map?book=${encodeURIComponent(book)}&chapter=${chapter}&verse=${focusVerse}&translation=${translation}`}>Explore in Atlas</Link>
                 </div>
                 <span className="reader-section-badge">Open</span>
               </div>
               <div className="lexicon-block">
                   {selectedEntry ? (
                     <>
+                      <WordDictionaries
+                        englishWord={selectedWordKey}
+                        onReturn={() => document.getElementById(`verse-${focusVerse}`)?.focus()}
+                        strongsId={selectedEntry.strongs}
+                      />
                       <div className="lexicon-feature">
                         <div>
-                          <p className="study-label">Dictionary</p>
+                          <p className="study-label">Editorial gloss</p>
                           <strong className="lexicon-entry-title">{selectedEntry.lemma}</strong>
                           <span className="lexicon-translit">{selectedEntry.translit}</span>
                         </div>
@@ -2878,33 +3104,69 @@ function BibleReaderPage() {
                       </div>
 
                       <div className="study-section">
-                        <p className="study-label">Original Languages</p>
+                        <p className="study-label">Language</p>
                         <div className="original-language-grid">
                           {getOriginalLanguageRows(selectedEntry).map((row) => (
                             <div className="original-language-row" key={row.label}>
                               <span>{row.label}</span>
-                              <strong>{row.value}</strong>
+                              <strong dir={row.dir} lang={row.lang}>{row.value}</strong>
                               {row.translit ? <em>{row.translit}</em> : null}
                             </div>
                           ))}
                         </div>
+                        {selectedEntry.strongs ? <p>Identifier {selectedEntry.strongs}. Parsing is shown only when the lexicon card stores it.</p> : <p>No verified source-language identifier is stored for this English token.</p>}
+                      </div>
+                      {getRelatedLanguageRows(selectedEntry).length ? (
+                        <div className="study-section">
+                          <p className="study-label">Related language concepts</p>
+                          <div className="original-language-grid">
+                            {getRelatedLanguageRows(selectedEntry).map((row) => (
+                              <div className="original-language-row" key={row.label}>
+                                <span>{row.label}</span>
+                                <strong dir={row.dir} lang={row.lang}>{row.value}</strong>
+                                {row.translit ? <em>{row.translit}</em> : null}
+                                <em>{row.note}</em>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                      <div className="study-section">
+                        <p className="study-label">Count</p>
+                        {frequencyExplanation(selectedEntry, selectedEntry.concordanceSummary).map((line) => (
+                          <p key={line}>{line}</p>
+                        ))}
                       </div>
 
                       <div className="study-section">
-                        <p className="study-label">Biblical Dictionary</p>
+                        <p className="study-label">Editorial note</p>
                         <div>{selectedEntry.biblicalNote}</div>
                       </div>
 
                       <div className="study-section">
                         <p className="study-label">Concordance</p>
                         <ul className="concordance-list hide-scrollbars">
-                          {selectedEntry.concordance?.slice(0, 8).map((occurrence, index) => (
-                            <li key={`${occurrence.book}-${occurrence.chapter}-${occurrence.verse}-${index}`}>
-                              <div className="concordance-ref">{occurrence.book} {occurrence.chapter}:{occurrence.verse}</div>
-                              <div className="concordance-line">{occurrence.excerpt}</div>
+                          {pageRows(selectedEntry.concordance || [], concordancePage, 8).rows.map((occurrence) => (
+                            <li key={`${occurrence.edition}-${occurrence.book}-${occurrence.chapter}-${occurrence.verse}`}>
+                              <div className="concordance-ref">
+                                {occurrence.book} {occurrence.chapter}:{occurrence.verse}
+                                {' '}· {occurrence.matchCount} {occurrence.matchCount === 1 ? 'match' : 'matches'}
+                              </div>
+                              <div className="concordance-line">
+                                {selectedWordKey
+                                  ? String(occurrence.excerpt).split(new RegExp(`(${selectedWordKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig')).map((part, index) => (
+                                    part.toLowerCase() === selectedWordKey.toLowerCase()
+                                      ? <mark className="concordance-hit" key={`${occurrence.verse}-${index}`}>{part}</mark>
+                                      : <span key={`${occurrence.verse}-t-${index}`}>{part}</span>
+                                  ))
+                                  : occurrence.excerpt}
+                              </div>
                             </li>
                           ))}
                         </ul>
+                        {(selectedEntry.concordance || []).length > concordancePage * 8 ? (
+                          <button onClick={() => setConcordancePage((current) => current + 1)} type="button">More verses</button>
+                        ) : null}
                       </div>
                     </>
                   ) : null}
@@ -3091,7 +3353,7 @@ function BibleReaderPage() {
         </div>
 
         <footer className="reader-footer">
-          Bibliosophia Exegetical Engine · Text: KJV · Lexicon: Strong&apos;s Exhaustive
+          Open Edition & sources for the translation, provider, and how counts are made.
         </footer>
       </main>
 
@@ -3106,30 +3368,56 @@ function BibleReaderPage() {
             <button className="verse-action-button" onClick={() => highlightSelectedVerses()} type="button">
               Highlight
             </button>
-            <button className="verse-action-button" onClick={copySelectedVerses} type="button">
-              Copy
-            </button>
             <button className="verse-action-button" onClick={openStudyForSelectedVerses} type="button">
               Study
             </button>
-            <button className="verse-action-button" onClick={shareSelectedVerses} type="button">
-              Share
+            <button className="verse-action-button" onClick={() => { setStudyMode('study'); setTab('notes'); document.getElementById('personal-notes')?.focus() }} type="button">
+              Note
             </button>
-            <button className="verse-action-button primary" onClick={() => setImageModalOpen(true)} type="button">
-              Image
+            <button className="verse-action-button" onClick={copySelectedVerses} type="button">
+              Copy
             </button>
-            <button className="verse-action-button" onClick={clearVerseSelection} type="button">
-              Clear
+            <button className="verse-action-button" aria-expanded={moreOpen} onClick={() => setMoreOpen((current) => !current)} type="button">
+              More
+            </button>
+            <button className="verse-action-button" onClick={() => { setMoreOpen(false); clearVerseSelection() }} type="button">
+              Dismiss
             </button>
           </div>
 
-          <div className="verse-share-menu">
-            {shareTargets.map((target) => (
-              <button className="verse-share-link" key={target.label} onClick={target.action} type="button">
-                {target.label}
+          {moreOpen ? (
+            <div className="verse-share-menu">
+              <button className="verse-share-link" onClick={shareSelectedVerses} type="button">Share</button>
+              <button className="verse-share-link" onClick={() => writeClipboardText(window.location.href).then(() => setSaveState('Link copied.'))} type="button">Copy link</button>
+              <button className="verse-share-link" onClick={() => setImageModalOpen(true)} type="button">Image</button>
+              <button
+                className="verse-share-link"
+                onClick={() => {
+                  upsertLibraryItem(browserStorage(), {
+                    id: `bookmark:${book}-${chapter}-${selectedVerses[0]?.number}`,
+                    type: 'bookmark',
+                    book,
+                    chapter,
+                    verse: selectedVerses[0]?.number || focusVerse,
+                    translation,
+                    reference: selectedVerseLabel,
+                    excerpt: selectedVerseText.slice(0, 180),
+                    body: selectedVerseText,
+                    source: 'Saved on this device',
+                  })
+                  setSaveState('Bookmark saved on this device.')
+                }}
+                type="button"
+              >
+                Bookmark
               </button>
-            ))}
-          </div>
+              {shareTargets.map((target) => (
+                <button className="verse-share-link" key={target.label} onClick={target.action} type="button">
+                  {target.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 

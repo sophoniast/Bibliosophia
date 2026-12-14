@@ -1,9 +1,33 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { getPreferences, savePreferences } from '../lib/api'
-import { DEFAULT_MODE, DEFAULT_THEME, THEMES } from '../data/themes'
+import { DEFAULT_THEME, THEMES } from '../data/themes'
 
 const ThemeContext = createContext(null)
+const PREFERENCE_KEY = 'bibliosophia.preferences'
+
+function readBootTheme() {
+  try {
+    const raw = window.localStorage.getItem(PREFERENCE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed.themeName && THEMES.some((theme) => theme.id === parsed.themeName)) {
+        return {
+          themeName: parsed.themeName,
+          mode: parsed.mode === 'day' ? 'day' : 'night',
+        }
+      }
+    }
+  } catch {
+    // Storage can be blocked. The system preference below still applies.
+  }
+
+  const night = window.matchMedia?.('(prefers-color-scheme: dark)').matches !== false
+  return {
+    themeName: night ? 'obsidian' : 'parchment',
+    mode: night ? 'night' : 'day',
+  }
+}
 
 function hexToRgb(hex) {
   const normalized = hex.replace('#', '')
@@ -14,8 +38,9 @@ function hexToRgb(hex) {
 }
 
 export function ThemeProvider({ children }) {
-  const [themeName, setThemeName] = useState(DEFAULT_THEME)
-  const [mode, setMode] = useState(DEFAULT_MODE)
+  const bootTheme = readBootTheme()
+  const [themeName, setThemeName] = useState(bootTheme.themeName)
+  const [mode, setMode] = useState(bootTheme.mode)
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [hasLoadedPreferences, setHasLoadedPreferences] = useState(false)
 
@@ -26,7 +51,7 @@ export function ThemeProvider({ children }) {
 
   const palette = activeTheme[mode]
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--c-bg', hexToRgb(palette.bg))
     root.style.setProperty('--c-surface', hexToRgb(palette.surface))
@@ -34,13 +59,23 @@ export function ThemeProvider({ children }) {
     root.style.setProperty('--c-text', hexToRgb(palette.text))
     root.style.setProperty('--c-text-muted', hexToRgb(palette.textMuted))
     root.style.setProperty('--c-accent', hexToRgb(palette.accent))
-    root.style.setProperty('--c-line', mode === 'night' ? '255 255 255' : '17 24 39')
+    root.style.setProperty('--c-accent-text', hexToRgb(palette.accentText || palette.accent))
+    root.style.setProperty('--c-warning', hexToRgb(palette.warning || '#8C4A2F'))
+    root.style.setProperty('--c-error', hexToRgb(palette.error || '#8E2F2F'))
+    root.style.setProperty('--c-focus', hexToRgb(palette.focus || palette.accent))
+    root.style.setProperty('--c-disabled', hexToRgb(palette.disabled || palette.textMuted))
+    root.style.setProperty('--c-commentary', hexToRgb(palette.commentary || palette.textMuted))
+    root.style.setProperty('--c-generated', hexToRgb(palette.generated || palette.text))
+    root.style.setProperty('--c-personal', hexToRgb(palette.personal || palette.accentText || palette.accent))
+    root.style.setProperty('--c-line', mode === 'night' ? '255 255 255' : '40 38 32')
     root.style.setProperty('--f-display', activeTheme.fonts.display)
     root.style.setProperty('--f-serif', activeTheme.fonts.serif)
+    root.style.setProperty('--f-scripture', activeTheme.fonts.scripture || activeTheme.fonts.sans)
     root.style.setProperty('--f-sans', activeTheme.fonts.sans)
     root.style.setProperty('--f-mono', activeTheme.fonts.mono)
     root.dataset.theme = activeTheme.id
     root.dataset.mode = mode
+    root.style.colorScheme = mode === 'night' ? 'dark' : 'light'
     document.body.style.backgroundColor = `rgb(${hexToRgb(palette.bg)})`
   }, [activeTheme, mode, palette])
 
@@ -50,8 +85,10 @@ export function ThemeProvider({ children }) {
     getPreferences()
       .then((preferences) => {
         if (isCancelled) return
-        setThemeName(preferences.themeName || DEFAULT_THEME)
-        setMode(preferences.mode || DEFAULT_MODE)
+        if (preferences.themeName && THEMES.some((theme) => theme.id === preferences.themeName)) {
+          setThemeName(preferences.themeName)
+          if (preferences.mode === 'day' || preferences.mode === 'night') setMode(preferences.mode)
+        }
         setHasLoadedPreferences(true)
       })
       .catch(() => {

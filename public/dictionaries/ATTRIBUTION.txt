@@ -1,0 +1,9 @@
+Strong's Greek and Hebrew glosses
+James Strong, Strong's Exhaustive Concordance (1890 Greek, 1894 Hebrew). The printed concordance is in the public domain.
+The machine-readable lemma, transliteration, and gloss files shipped here are the Open Scriptures JSON transcription, which Open Scriptures releases under CC-BY-SA. Bibliosophia attributes that transcription and does not claim the digital file itself is public domain.
+
+Webster 1828
+Noah Webster, An American Dictionary of the English Language (1828). The dictionary text is in the public domain.
+There is no 1811 Merriam-Webster dictionary. The 1828 dictionary is the work used for the owner's request for an early American dictionary.
+The machine-readable text was taken from the DataWar/1828-dictionary transcription (MIT), which states that it cleansed a Project Gutenberg text of the 1828 dictionary.
+Definitions stored here are shortened to the opening of each entry.

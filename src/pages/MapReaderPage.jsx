@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   BookOpen,
   ChevronRight,
@@ -18,7 +19,9 @@ import {
 import JourneyMap from '../components/JourneyMap'
 import SiteFrame from '../components/SiteFrame'
 import { useTheme } from '../context/ThemeContext'
+import { HISTORICAL_REGIONS, HISTORICAL_WATERS } from '../data/historicalGeography'
 import { getJourneys } from '../lib/api'
+import { readerHref, readReturnStudy } from '../lib/readingSession'
 import {
   computePathDistances,
   formatMiles,
@@ -31,6 +34,7 @@ const PLAYBACK_SPEEDS = [1, 2, 4]
 
 function MapReaderPage() {
   const { mode, palette, toggleMode } = useTheme()
+  const [searchParams] = useSearchParams()
   const playbackRef = useRef({ lastTs: 0, speed: 1 })
   const mapControlsRef = useRef(null)
 
@@ -42,6 +46,8 @@ function MapReaderPage() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackSpeed, setPlaybackSpeed] = useState(1)
   const [isLoreExpanded, setIsLoreExpanded] = useState(false)
+  const [atlasView, setAtlasView] = useState('journeys')
+  const returnStudy = useMemo(() => readReturnStudy(), [])
 
   useEffect(() => {
     let isCancelled = false
@@ -50,7 +56,11 @@ function MapReaderPage() {
       .then((nextJourneys) => {
         if (isCancelled || !Array.isArray(nextJourneys) || nextJourneys.length === 0) return
         setJourneys(nextJourneys)
-        setActiveJourneyId(nextJourneys[0].id)
+        const requested = searchParams.get('journey')
+        const fromBook = searchParams.get('book')
+        const matched = nextJourneys.find((journey) => journey.id === requested)
+          || nextJourneys.find((journey) => fromBook && String(journey.books || '').toLowerCase().includes(fromBook.toLowerCase()))
+        setActiveJourneyId((matched || nextJourneys[0]).id)
         setIsLoaded(true)
       })
       .catch(() => {
@@ -60,7 +70,7 @@ function MapReaderPage() {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [searchParams])
 
   const activeJourney = useMemo(
     () => journeys.find((journey) => journey.id === activeJourneyId) || journeys[0],
@@ -167,7 +177,7 @@ function MapReaderPage() {
   }
 
   return (
-    <SiteFrame fullBleed eyebrow="Geospatial Viewer" title="Cartography Engine">
+    <SiteFrame fullBleed eyebrow="Geography" title="Atlas">
       <section className="map-page is-fullbleed">
         <div className="map-stage is-fullbleed">
           <div className="map-canvas">
@@ -197,6 +207,24 @@ function MapReaderPage() {
 
           {activeJourney ? (
           <div className="map-hud">
+            <div className="atlas-view-switch" role="tablist" aria-label="Atlas views">
+              {[
+                ['journeys', 'Journeys'],
+                ['geography', 'Geography'],
+                ['periods', 'Historical Periods'],
+              ].map(([id, label]) => (
+                <button
+                  aria-selected={atlasView === id}
+                  className={atlasView === id ? 'active' : ''}
+                  key={id}
+                  onClick={() => setAtlasView(id)}
+                  role="tab"
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="map-hud-top">
               <article className="map-journey-card map-hud-panel">
                 <label className="map-journey-picker">
@@ -224,11 +252,62 @@ function MapReaderPage() {
                     <BookOpen size={14} />
                     {activeJourney.books}
                   </span>
+                  {returnStudy?.book ? (
+                    <Link to={readerHref(returnStudy)}>Return to study</Link>
+                  ) : null}
+                  {searchParams.get('book') ? (
+                    <Link to={readerHref({
+                      book: searchParams.get('book'),
+                      chapter: searchParams.get('chapter') || 1,
+                      verse: searchParams.get('verse') || 1,
+                      translation: searchParams.get('translation') || 'kjv',
+                      mode: returnStudy?.mode || 'study',
+                    })}
+                    >
+                      Read passage
+                    </Link>
+                  ) : (
+                    <Link to={readerHref({
+                      book: String(activeJourney.books || 'Genesis').split(',')[0].trim(),
+                      chapter: 1,
+                      verse: 1,
+                      translation: 'kjv',
+                      mode: 'read',
+                    })}
+                    >
+                      Read {String(activeJourney.books || 'Genesis').split(',')[0].trim()}
+                    </Link>
+                  )}
                   <span>
                     <Ruler size={14} />
                     {formatMiles(total)} mi · {total.toFixed(0)} km
                   </span>
                 </div>
+                {activeJourney.certaintyNote ? (
+                  <p className="atlas-certainty">{activeJourney.certaintyNote}</p>
+                ) : null}
+                <p className="atlas-legend">
+                  <span className="atlas-legend-solid">Active route</span>
+                  <span className="atlas-legend-dashed">Stored path still ahead, or a proposed segment on the 2D map</span>
+                </p>
+                {atlasView === 'geography' ? (
+                  <div className="atlas-reference-list">
+                    <p>These names are representative anchors already stored with the map. They are not surveyed boundaries.</p>
+                    <ul>
+                      {HISTORICAL_REGIONS.map((region) => (
+                        <li key={region.name}>{region.name} <em>{region.modern}</em></li>
+                      ))}
+                      {HISTORICAL_WATERS.map((water) => (
+                        <li key={water.name}>{water.name} <em>{water.modern}</em></li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {atlasView === 'periods' ? (
+                  <p className="atlas-certainty">
+                    Historical period boundaries are not in the current dataset, so this view does not draw them. Each journey keeps the scriptural setting named in its description.
+                  </p>
+                ) : null}
               </article>
             </div>
 

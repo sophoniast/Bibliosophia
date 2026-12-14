@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate } from 'animejs'
 import { useNavigate } from 'react-router-dom'
 import { askReader } from '../lib/api'
@@ -22,6 +22,26 @@ const DAILY_VERSES = [
   },
 ]
 
+const FLOATING_VERSES = [
+  {
+    v: 'In the beginning was the Word, and the Word was with God, and the Word was God.',
+    ref: 'John 1:1',
+  },
+  {
+    v: 'And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.',
+    ref: 'Genesis 1:2',
+  },
+  {
+    v: 'For with thee is the fountain of life: in thy light shall we see light.',
+    ref: 'Psalm 36:9',
+  },
+]
+
+const ORIGINAL_HUB_THEMES = new Set([
+  'brick', 'ghost', 'charcoal', 'vantablack', 'steel', 'abbey',
+  'nightshade', 'amber', 'desert', 'orchard', 'alpenglow',
+])
+
 const MENU_CONFIG = [
   { id: 'READ', glyph: 'א', desc: 'Canonical Texts', x: -350, y: 150, mod: 'mod-read' },
   { id: 'MAPS', glyph: 'Δ', desc: 'Cartography', x: 0, y: 150, mod: 'mod-maps' },
@@ -42,6 +62,7 @@ function HomePage({ initialModule = null }) {
   const titleRef = useRef(null)
   const taglineRef = useRef(null)
   const hintRef = useRef(null)
+  const floatingVerseRef = useRef(null)
   const dailyCardRef = useRef(null)
   const nodeDataRef = useRef([])
   const ringDataRef = useRef([])
@@ -56,16 +77,18 @@ function HomePage({ initialModule = null }) {
   const rafRef = useRef(0)
 
   const [isThemePanelOpen, setIsThemePanelOpen] = useState(false)
-  const [activeModule, setActiveModule] = useState(null)
+  const [activeModule, setActiveModule] = useState(initialModule)
   const [aiInput, setAiInput] = useState('')
   const [aiOutput, setAiOutput] = useState(
     '"Welcome, seeker of truth. What scripture shall we illuminate today to draw closer to Christ?"',
   )
 
-  const activeVerse = useMemo(() => {
-    const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000)
-    return DAILY_VERSES[dayOfYear % DAILY_VERSES.length]
-  }, [])
+  const dayOfYear = useMemo(
+    () => Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000),
+    [],
+  )
+  const activeVerse = DAILY_VERSES[dayOfYear % DAILY_VERSES.length]
+  const floatingVerse = FLOATING_VERSES[dayOfYear % FLOATING_VERSES.length]
 
   useEffect(() => {
     isThemePanelOpenRef.current = isThemePanelOpen
@@ -252,6 +275,12 @@ function HomePage({ initialModule = null }) {
       delay: 900,
       ease: 'outExpo',
     })
+    animate(floatingVerseRef.current, {
+      opacity: [0, 1],
+      duration: 1500,
+      delay: 1100,
+      ease: 'outExpo',
+    })
     animate(hintRef.current, {
       opacity: [0, 1],
       duration: 1500,
@@ -384,10 +413,34 @@ function HomePage({ initialModule = null }) {
     }
   }, [activeModule])
 
-  useEffect(() => {
-    if (!initialModule) return
-    setActiveModule(initialModule)
-  }, [initialModule])
+  useLayoutEffect(() => {
+    const node = document.querySelector('.uploaded-homepage')
+    if (!node) return
+    const hubTheme = themes.find((theme) => theme.id === (ORIGINAL_HUB_THEMES.has(themeName) ? themeName : 'abbey'))
+    const hubPalette = hubTheme?.[mode]
+    if (!hubPalette) return
+    const channels = (hex) => {
+      const normalized = hex.replace('#', '')
+      return `${Number.parseInt(normalized.slice(0, 2), 16)} ${Number.parseInt(normalized.slice(2, 4), 16)} ${Number.parseInt(normalized.slice(4, 6), 16)}`
+    }
+    node.style.setProperty('--c-bg', channels(hubPalette.bg))
+    node.style.setProperty('--c-surface', channels(hubPalette.surface || hubPalette.bg))
+    node.style.setProperty('--c-surface-alt', channels(hubPalette.surfaceAlt || hubPalette.bg))
+    node.style.setProperty('--c-text', channels(hubPalette.text))
+    node.style.setProperty('--c-text-muted', channels(hubPalette.textMuted || hubPalette.text))
+    node.style.setProperty('--c-accent', channels(hubPalette.accent))
+    node.style.setProperty('--f-display', "'Goudy Bookletter 1911', serif")
+    node.style.setProperty('--f-serif', "'Goudy Bookletter 1911', serif")
+    node.style.setProperty('--f-sans', "'Spectral', serif")
+    node.style.setProperty('--f-mono', "'JetBrains Mono', monospace")
+    const menu = document.querySelector('.app-menu')
+    if (menu) {
+      ;['--c-bg', '--c-surface', '--c-surface-alt', '--c-text', '--c-text-muted', '--c-accent', '--f-display', '--f-serif', '--f-sans', '--f-mono'].forEach((name) => {
+        menu.style.setProperty(name, node.style.getPropertyValue(name))
+      })
+      menu.style.setProperty('--c-line', mode === 'night' ? '255 255 255' : '17 24 39')
+    }
+  }, [mode, themeName, themes])
 
   const askScribeHandler = async () => {
     const question = aiInput.trim()
@@ -411,8 +464,19 @@ function HomePage({ initialModule = null }) {
   return (
     <div className="uploaded-homepage">
       <style>{`
-        .theme-dock { display: none !important; }
+        .theme-dock, .study-nav, .ambient-backdrop, .ambient-art, .ambient-vignette, .ambient-grain { display: none !important; }
+        #main-content { padding-top: 0 !important; }
         .uploaded-homepage {
+          --c-bg: 17 19 21;
+          --c-surface: 17 19 21;
+          --c-surface-alt: 17 19 21;
+          --c-text: 208 211 212;
+          --c-text-muted: 208 211 212;
+          --c-accent: 241 196 15;
+          --f-display: 'Goudy Bookletter 1911', serif;
+          --f-serif: 'Goudy Bookletter 1911', serif;
+          --f-sans: 'Spectral', serif;
+          --f-mono: 'JetBrains Mono', monospace;
           min-height: 100vh;
           color: rgb(var(--c-text));
           cursor: crosshair;
@@ -560,6 +624,7 @@ function HomePage({ initialModule = null }) {
         #hero {
           position: absolute;
           inset: 0;
+          z-index: 4;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -585,6 +650,44 @@ function HomePage({ initialModule = null }) {
           text-transform: uppercase;
           margin-top: 1.5rem;
           opacity: 0;
+        }
+        .hub-floating-verse {
+          position: relative;
+          z-index: 2;
+          max-width: min(34rem, calc(100vw - 2.5rem));
+          margin: 1.35rem auto 0;
+          opacity: 0;
+          color: rgb(var(--c-text));
+          text-shadow: 0 0 10px rgb(var(--c-bg)), 0 0 22px rgb(var(--c-bg)), 0 0 36px rgb(var(--c-bg));
+          font-family: var(--f-serif);
+          font-style: italic;
+          font-size: clamp(1rem, 2.1vw, 1.25rem);
+          line-height: 1.45;
+          text-wrap: balance;
+        }
+        .hub-floating-verse-motion {
+          display: inline-block;
+          padding: 0.45rem 0.9rem 0.55rem;
+          background: rgb(var(--c-bg) / 0.9);
+          box-shadow: 0 0 28px 16px rgb(var(--c-bg) / 0.9);
+          animation: hubVerseFloat 7.5s ease-in-out infinite;
+        }
+        .hub-floating-verse cite {
+          display: block;
+          margin-top: 0.55rem;
+          color: rgba(var(--c-text), 0.55);
+          font-family: var(--f-mono);
+          font-style: normal;
+          font-size: 10px;
+          letter-spacing: 0.28em;
+          text-transform: uppercase;
+        }
+        @keyframes hubVerseFloat {
+          0%, 100% { transform: translate3d(0, 0, 40px); }
+          50% { transform: translate3d(0, -7px, 40px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hub-floating-verse-motion { animation: none; }
         }
         #hint {
           margin-top: 5rem;
@@ -1047,6 +1150,10 @@ function HomePage({ initialModule = null }) {
           #hint {
             margin-top: 2rem;
           }
+          .hub-floating-verse {
+            margin-top: 0.85rem;
+            font-size: 0.95rem;
+          }
           .hint-line {
             height: 3rem;
           }
@@ -1117,6 +1224,18 @@ function HomePage({ initialModule = null }) {
             background: rgba(var(--c-bg), 0.94);
           }
         }
+        @media (max-height: 520px) {
+          #title { font-size: clamp(2.1rem, 7vw, 3rem); }
+          #tagline { margin-top: 0.55rem; }
+          #hint { margin-top: 0.65rem; }
+          .hint-line { height: 1.4rem; }
+          .hint-text { margin-top: 0.45rem; }
+          .hub-floating-verse {
+            margin-top: 0.35rem;
+            font-size: 0.78rem;
+            line-height: 1.3;
+          }
+        }
       `}</style>
 
       <div className="noise-overlay" />
@@ -1150,7 +1269,7 @@ function HomePage({ initialModule = null }) {
           <div className="theme-divider" />
 
           <div className="theme-list">
-            {themes.map((theme) => {
+            {themes.filter((theme) => ORIGINAL_HUB_THEMES.has(theme.id)).map((theme) => {
               const palette = theme[mode]
               const isActive = theme.id === themeName
               return (
@@ -1184,7 +1303,13 @@ function HomePage({ initialModule = null }) {
 
         <div id="hero">
           <h1 id="title" ref={titleRef}>Bibliosophia</h1>
-          <p id="tagline" ref={taglineRef}>Sacred Glass Architecture</p>
+          <p id="tagline" ref={taglineRef}>Scripture. Wisdom. Understanding.</p>
+          <p className="hub-floating-verse" ref={floatingVerseRef}>
+            <span className="hub-floating-verse-motion">
+              {floatingVerse.v}
+              <cite>{floatingVerse.ref}</cite>
+            </span>
+          </p>
           <div id="hint" ref={hintRef}>
             <div className="hint-line" />
             <span className="hint-text">Scroll to Ascend</span>

@@ -1,25 +1,18 @@
+import { assistantOutcome } from './assistant'
 import { DAILY_VERSES, READINGS } from '../data/readerContent'
 import { JOURNEYS } from '../data/journeys'
 import { CANONICAL_BOOKS, DEFAULT_TRANSLATION, getCanonicalBook, getTranslation } from '../data/bibleCanon'
 import { supabase, ensureSupabaseSession, hasSupabaseEnv } from './supabase'
 
 const DEFAULT_PREFERENCES = {
-  fontScale: 1.55,
-  lineHeight: 1.8,
+  fontScale: 1.25,
+  lineHeight: 1.7,
   mode: 'night',
-  themeName: 'abbey',
+  themeName: 'obsidian',
 }
 
 const PREFERENCES_STORAGE_KEY = 'bibliosophia.preferences'
 const READER_STATE_STORAGE_PREFIX = 'bibliosophia.readerState.'
-
-function fallbackAnswer(question, readingTitle, selectedEntry) {
-  const selectedWordLine = selectedEntry
-    ? `The selected word is ${selectedEntry.lemma} (${selectedEntry.translit}, ${selectedEntry.strongs}), which in this passage emphasizes ${String(selectedEntry.def).toLowerCase()}.`
-    : 'No lexical item is currently selected, so the response stays at the broader passage level.'
-
-  return `${readingTitle} foregrounds theology through literary density rather than sheer narrative speed.\n\n${selectedWordLine}\n\nA strong first-pass reading question is how the passage frames divine agency, revelation, and human response. Connect Supabase edge functions to move this response fully onto your hosted backend.\n\nPrompt received: “${String(question).trim()}”`
-}
 
 async function searchWikimediaFallback(query) {
   const response = await fetch(
@@ -267,35 +260,41 @@ export async function saveReaderState(readingKey, payload) {
 
   try {
     window.localStorage.setItem(`${READER_STATE_STORAGE_PREFIX}${readingKey}`, JSON.stringify(state))
-  } catch {
-    // Local note persistence is best-effort and should never block reading.
+  } catch (error) {
+    const quota = error?.name === 'QuotaExceededError' || error?.code === 22
+    const failure = new Error(quota
+      ? 'This device is out of space. The note is still in the editor.'
+      : 'This device refused to save. The note is still in the editor.')
+    failure.code = quota ? 'quota' : 'denied'
+    throw failure
   }
 
   return state
 }
 
 export async function askReader(payload) {
-  const fallback = () => ({
-    answer: fallbackAnswer(payload.question, payload.readingTitle, payload.selectedEntry),
-  })
-
   if (!hasSupabaseEnv) {
-    return fallback()
+    return assistantOutcome({ configured: false })
   }
 
   try {
     await ensureSupabaseSession()
     const { data, error } = await supabase.functions.invoke('reader-ai', {
-      body: payload,
+      body: {
+        question: payload.question,
+        readingTitle: payload.readingTitle,
+        reference: payload.reference,
+        passageText: payload.passageText,
+      },
     })
 
-    if (error || !data?.answer) {
-      return fallback()
-    }
-
-    return data
-  } catch {
-    return fallback()
+    return assistantOutcome({
+      configured: true,
+      error,
+      answer: data?.answer,
+    })
+  } catch (error) {
+    return assistantOutcome({ configured: true, error, answer: '' })
   }
 }
 
@@ -360,19 +359,27 @@ export async function getVerseImageSources() {
 }
 
 function readLocalPreferences() {
+  const empty = {
+    ...DEFAULT_PREFERENCES,
+    mode: null,
+    themeName: null,
+    hasTheme: false,
+  }
+
   try {
     const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY)
-    if (!raw) return DEFAULT_PREFERENCES
+    if (!raw) return empty
     const parsed = JSON.parse(raw)
 
     return {
       fontScale: Number(parsed.fontScale ?? DEFAULT_PREFERENCES.fontScale),
       lineHeight: Number(parsed.lineHeight ?? DEFAULT_PREFERENCES.lineHeight),
-      mode: parsed.mode ?? DEFAULT_PREFERENCES.mode,
-      themeName: parsed.themeName ?? DEFAULT_PREFERENCES.themeName,
+      mode: parsed.mode ?? null,
+      themeName: parsed.themeName ?? null,
+      hasTheme: Boolean(parsed.themeName),
     }
   } catch {
-    return DEFAULT_PREFERENCES
+    return empty
   }
 }
 
