@@ -206,6 +206,53 @@ Checked in headless Chrome: 1440×900, 768×1024, 1024×768, 390×844, 844×390,
 
 `npm test` after this rebuild: PASS, 27 tests. `npm run lint`: PASS. `npm run build`: PASS. The Hub script fell from about 38 kB to 5 kB.
 
+## Round 4 — restore the live Hub, then refine it
+
+The owner said the rebuilt home page was worse and asked to go back to the original live home page and redesign from there.
+
+### What the original on main has
+
+The live Hub (`src/pages/HomePage.jsx` on `main`, also https://bibliosophia.vercel.app/) is one component:
+
+- A letter constellation and astrolabe rings, driven by scroll.
+- The wordmark Bibliosophia, the subtitle “Sacred Glass Architecture”, and “Scroll to Ascend”.
+- A daily “Insight of the Day” card that fades in after a long scroll. John 1:1 in that card is cut off with an ellipsis.
+- A theme swatch panel.
+- Three scroll-docked portals: Read, Maps, and Scribe. Read and Maps already leave for `/reader` and `/map`. Scribe opened an overlay. A small Genesis sample and a cartography note stay in the file as those overlays.
+
+### Changes, and why
+
+The file was restored exactly, then refined in place. Sections were not removed.
+
+- The subtitle is “Scripture. Wisdom. Understanding.” The brief retires “Sacred Glass Architecture” as public text. The glass, charcoal, gold, and letters stay.
+- The wordmark stays in Goudy Bookletter 1911 so a theme cannot swap it for another face. The daily verse uses the scripture face.
+- Title, subtitle, and the reading action are visible without waiting for the intro animation. Letters sit behind an opaque plate so they no longer cross the type.
+- One action: Read Scripture, or Continue reading with the saved reference.
+- The daily lines are the full King James sentences. The card can scroll if the screen is short. The note is labeled Editorial note. A Read in context link was added inside that existing card.
+- The Scribe portal goes to `/scribe` instead of the overlay, so it does not compete with the Scribe page. The overlay markup is still in the file.
+- Reduced motion draws a still ring and does not run the scroll loop. The loop pauses while the tab is hidden.
+- The fixed scene starts below the shared navigation and uses the safe area, including phone landscape.
+- The study assistant no longer assumes a fabricated answer string.
+
+Not sure, and left close to the original: the scroll-to-ascend motion and the daily card’s late fade-in. They are the page’s character. The reading action no longer depends on that scroll.
+
+### Bugs fixed
+
+1. Letters crossed the subtitle.
+2. The wordmark started invisible and was clipped in phone landscape.
+3. John 1:1 in the daily card was truncated.
+4. There was no continue action.
+5. Reduced motion still ran the choreography.
+6. The constellation kept animating in a hidden tab.
+7. The scene sat under the shared navigation.
+8. The Scribe portal could throw when no assistant answer existed.
+
+### Checks
+
+`npm test`: PASS, 23 tests. `npm run lint`: PASS. `npm run build`: PASS.
+
+Screenshots of the live original and the refined Hub: desktop 1440×900, tablet 768×1024 and 1024×768, phone 390×844 and 844×390, plus Obsidian night and a Parchment continue state. Simulated Chrome only.
+
 ## Decision
 
-REQUIRES FURTHER WORK before a merge. The owner has not approved one. The Hub has been rebuilt toward the brief and is ready for another look. Still outstanding: a live study assistant, a measured frame rate, a forced WebGL failure, and a pass on a physical iPhone or iPad. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.
+REQUIRES FURTHER WORK before a merge. The owner has not approved one. The Hub is the live page again, with the fixes above. Still outstanding: a live study assistant, a measured frame rate, a forced WebGL failure, and a pass on a physical iPhone or iPad. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.

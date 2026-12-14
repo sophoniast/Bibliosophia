@@ -1,24 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { animate } from 'animejs'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { askReader } from '../lib/api'
 import { useTheme } from '../context/ThemeContext'
+import { readReadingPosition, readerHref } from '../lib/readingSession'
 
 const DAILY_VERSES = [
   {
-    v: 'In the beginning was the Word, and the Word was with God...',
+    v: 'In the beginning was the Word, and the Word was with God, and the Word was God.',
     ref: 'John 1:1',
-    ex: "The Greek term <span class='marker-highlight italic'>Logos (Λόγος)</span> implies not just spoken word, but the divine reason and structuring principle implicit in the cosmos.",
+    book: 'John',
+    chapter: 1,
+    verse: 1,
+    ex: "The Greek term <span class='marker-highlight italic'>Logos (Λόγος)</span> names the divine self-expression, not only a spoken word. This is an editorial note, not the verse.",
   },
   {
-    v: 'And the earth was without form, and void; and darkness was upon the face of the deep.',
+    v: 'And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.',
     ref: 'Genesis 1:2',
-    ex: "The Hebrew phrase <span class='marker-highlight italic'>Tohu wa-Bohu</span> describes a state of utter desolation, contrasting the divine order God brings through light.",
+    book: 'Genesis',
+    chapter: 1,
+    verse: 2,
+    ex: "The Hebrew phrase <span class='marker-highlight italic'>Tohu wa-Bohu</span> names desolation before God brings order through light. This is an editorial note, not the verse.",
   },
   {
     v: 'For with thee is the fountain of life: in thy light shall we see light.',
     ref: 'Psalm 36:9',
-    ex: "Light (<span class='marker-highlight italic'>'owr</span>) here is coupled with life, showing that divine revelation is the prerequisite for true human understanding.",
+    book: 'Psalms',
+    chapter: 36,
+    verse: 9,
+    ex: "Light is joined to life, so understanding is received rather than invented. This is an editorial note, not the verse.",
   },
 ]
 
@@ -56,7 +66,8 @@ function HomePage({ initialModule = null }) {
   const rafRef = useRef(0)
 
   const [isThemePanelOpen, setIsThemePanelOpen] = useState(false)
-  const [activeModule, setActiveModule] = useState(null)
+  const [activeModule, setActiveModule] = useState(initialModule)
+  const savedPosition = useMemo(() => readReadingPosition(), [])
   const [aiInput, setAiInput] = useState('')
   const [aiOutput, setAiOutput] = useState(
     '"Welcome, seeker of truth. What scripture shall we illuminate today to draw closer to Christ?"',
@@ -105,6 +116,11 @@ function HomePage({ initialModule = null }) {
       return
     }
 
+    if (moduleId === 'mod-scribe') {
+      navigate('/scribe')
+      return
+    }
+
     isWarpedRef.current = true
     dailyCardRef.current?.classList.remove('visible')
     animate(galaxyRef.current?.querySelectorAll('.glyph-wrapper'), {
@@ -134,9 +150,8 @@ function HomePage({ initialModule = null }) {
     const galaxy = galaxyRef.current
     if (!galaxy) return undefined
 
-    isLiteSceneRef.current = window.matchMedia(
-      '(max-width: 900px), (pointer: coarse), (prefers-reduced-motion: reduce)',
-    ).matches
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    isLiteSceneRef.current = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches
     const isLiteScene = isLiteSceneRef.current
 
     galaxy.innerHTML = ''
@@ -144,7 +159,7 @@ function HomePage({ initialModule = null }) {
     ringDataRef.current = []
 
     const ringCount = isLiteScene ? 2 : 6
-    const letterCount = isLiteScene ? 28 : 150
+    const letterCount = reducedMotion ? 36 : (isLiteScene ? 28 : 150)
 
     for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
       const ring = document.createElement('div')
@@ -238,28 +253,34 @@ function HomePage({ initialModule = null }) {
       })
     })
 
-    animate(titleRef.current, {
-      translateY: [60, 0],
-      opacity: [0, 1],
-      duration: 2000,
-      delay: 400,
-      ease: 'outExpo',
-    })
-    animate(taglineRef.current, {
-      translateY: [20, 0],
-      opacity: [0, 1],
-      duration: 1500,
-      delay: 900,
-      ease: 'outExpo',
-    })
-    animate(hintRef.current, {
-      opacity: [0, 1],
-      duration: 1500,
-      delay: 1300,
-      ease: 'outExpo',
-    })
+    if (reducedMotion) {
+      nodeDataRef.current.forEach((node, index) => {
+        if (node.isMenu) {
+          const slot = index % 3
+          const x = (slot - 1) * Math.min(160, window.innerWidth * 0.28)
+          node.el.style.transform = `translate3d(${x}px, ${Math.min(210, window.innerHeight * 0.28)}px, 0)`
+          node.el.classList.add('active')
+          return
+        }
+        const angle = (index / Math.max(1, letterCount)) * Math.PI * 2
+        const rx = Math.min(window.innerWidth, 980) * 0.42
+        const ry = Math.min(window.innerHeight, 760) * 0.38
+        node.el.style.transform = `translate3d(${Math.cos(angle) * rx}px, ${Math.sin(angle) * ry}px, 0)`
+        if (node.innerEl) node.innerEl.style.opacity = '0.35'
+      })
+      return () => {
+        window.cancelAnimationFrame(rafRef.current)
+        galaxy.innerHTML = ''
+      }
+    }
 
     const loop = () => {
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) loop()
+        }, { once: true })
+        return
+      }
       if (isLiteScene) {
         const now = window.performance.now()
         if (now - lastLiteFrameTimeRef.current < 66) {
@@ -384,27 +405,26 @@ function HomePage({ initialModule = null }) {
     }
   }, [activeModule])
 
-  useEffect(() => {
-    if (!initialModule) return
-    setActiveModule(initialModule)
-  }, [initialModule])
-
   const askScribeHandler = async () => {
     const question = aiInput.trim()
     if (!question) return
 
-    setAiOutput("<span class='marker-highlight animate-pulse'>✨ Deciphering ancient texts...</span>")
-    setAiInput('')
+    setAiOutput("<span class='marker-highlight animate-pulse'>Asking…</span>")
 
     try {
       const result = await askReader({
         question,
         readingTitle: 'Selected Scripture',
-        selectedEntry: null,
+        reference: '',
       })
+      if (!result?.available || !result.answer) {
+        setAiOutput(result?.reason || 'The study assistant is not available. The draft is still here.')
+        return
+      }
+      setAiInput('')
       setAiOutput(result.answer.replace(/\n/g, '<br/>'))
     } catch {
-      setAiOutput('Error: Connection lost. The study assistant is currently unreachable.')
+      setAiOutput('The study assistant could not be reached. The draft is still here.')
     }
   }
 
@@ -542,9 +562,12 @@ function HomePage({ initialModule = null }) {
         #scroll-engine { height: 250vh; }
         #viewport {
           position: fixed;
-          inset: 0;
-          width: 100vw;
-          height: 100svh;
+          top: calc(var(--study-nav-height) + env(safe-area-inset-top));
+          right: 0;
+          bottom: 0;
+          left: 0;
+          width: 100%;
+          height: auto;
           perspective: 2000px;
           z-index: 10;
           pointer-events: none;
@@ -567,28 +590,50 @@ function HomePage({ initialModule = null }) {
           pointer-events: none;
           text-align: center;
         }
+        .hub-title-plate {
+          position: relative;
+          z-index: 2;
+          pointer-events: auto;
+          width: min(40rem, calc(100% - 1rem));
+          padding: 1.25rem 1.5rem 0.75rem;
+          background: rgb(var(--c-bg));
+        }
+        .hub-continue {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 44px;
+          margin-top: 1.25rem;
+          padding: 0 0.25rem;
+          border-bottom: 1px solid rgb(var(--c-accent));
+          color: rgb(var(--c-text));
+          font-family: var(--f-mono);
+          font-size: 0.72rem;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+        }
         #title {
           color: rgb(var(--c-accent));
-          font-family: var(--f-serif);
-          font-size: clamp(4rem, 10vw, 7rem);
+          font-family: "Goudy Bookletter 1911", var(--f-serif);
+          font-size: clamp(3.2rem, 8vw, 6.25rem);
           font-style: italic;
-          letter-spacing: -0.05em;
-          opacity: 0;
-          filter: drop-shadow(0 25px 30px rgba(0,0,0,0.45));
+          letter-spacing: -0.04em;
+          opacity: 1;
           margin: 0;
         }
         #tagline {
-          color: rgba(var(--c-text), 0.4);
-          font-family: var(--f-mono);
-          font-size: 10px;
-          letter-spacing: 0.8em;
-          text-transform: uppercase;
-          margin-top: 1.5rem;
-          opacity: 0;
+          color: rgb(var(--c-text));
+          font-family: var(--f-scripture, var(--f-serif));
+          font-variant-caps: all-small-caps;
+          font-size: clamp(0.95rem, 2vw, 1.15rem);
+          letter-spacing: 0.14em;
+          margin: 1rem auto 0;
+          max-width: 100%;
+          opacity: 1;
         }
         #hint {
-          margin-top: 5rem;
-          opacity: 0;
+          margin-top: 1.5rem;
+          opacity: 1;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -757,8 +802,10 @@ function HomePage({ initialModule = null }) {
           top: 10%;
           left: 50%;
           transform: translateX(-50%) translateY(20px);
-          width: 90%;
-          max-width: 700px;
+          width: min(90%, 40rem);
+          max-width: 40rem;
+          max-height: min(70svh, 36rem);
+          overflow-y: auto;
           background: linear-gradient(135deg, rgba(var(--c-bg), 0.7) 0%, rgba(var(--c-bg), 0.95) 100%);
           backdrop-filter: blur(20px);
           border: 1px solid rgba(var(--c-accent), 0.2);
@@ -796,8 +843,8 @@ function HomePage({ initialModule = null }) {
           animation: uploadedPulse 1.4s infinite;
         }
         .verse-text {
-          font-size: 2rem;
-          font-family: var(--f-sans);
+          font-size: clamp(1.2rem, 2.4vw, 1.7rem);
+          font-family: var(--f-scripture, var(--f-serif));
           font-style: italic;
           color: rgba(var(--c-text), 0.9);
           line-height: 1.5;
@@ -1007,6 +1054,15 @@ function HomePage({ initialModule = null }) {
           border-radius: 50%;
           opacity: 0.5;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .hint-text, .daily-dot, .blob, .uploaded-astrolabe-ring { animation: none !important; }
+        }
+        @media (max-height: 540px) {
+          #title { font-size: clamp(2.2rem, 7vw, 3.1rem); }
+          #hint { margin-top: 0.75rem; }
+          .hint-line { height: 1.5rem; }
+          .hub-title-plate { padding: 0.75rem 1rem 0.5rem; }
+        }
         @media (max-width: 900px) {
           .uploaded-homepage {
             cursor: auto;
@@ -1026,23 +1082,26 @@ function HomePage({ initialModule = null }) {
           }
           #viewport {
             position: fixed;
-            inset: 0;
-            height: 100svh;
+            top: calc(var(--study-nav-height) + env(safe-area-inset-top));
+            right: 0;
+            bottom: 0;
+            left: 0;
+            height: auto;
             perspective: 1200px;
           }
           #hero {
             justify-content: center;
-            padding: 0 1.25rem;
+            padding: 0 1rem;
           }
           #title {
-            font-size: clamp(3rem, 16vw, 4.4rem);
+            font-size: clamp(2.6rem, 12vw, 4.2rem);
             letter-spacing: 0;
           }
           #tagline {
-            max-width: 20rem;
-            font-size: 9px;
-            line-height: 1.8;
-            letter-spacing: 0.32em;
+            max-width: 22rem;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            letter-spacing: 0.12em;
           }
           #hint {
             margin-top: 2rem;
@@ -1180,14 +1239,19 @@ function HomePage({ initialModule = null }) {
       <div id="scroll-engine" />
 
       <div id="viewport">
-        <div className="galaxy-scene" id="galaxy" ref={galaxyRef} />
+        <div aria-hidden="true" className="galaxy-scene" id="galaxy" ref={galaxyRef} />
 
         <div id="hero">
-          <h1 id="title" ref={titleRef}>Bibliosophia</h1>
-          <p id="tagline" ref={taglineRef}>Sacred Glass Architecture</p>
-          <div id="hint" ref={hintRef}>
-            <div className="hint-line" />
-            <span className="hint-text">Scroll to Ascend</span>
+          <div className="hub-title-plate">
+            <h1 id="title" ref={titleRef}>Bibliosophia</h1>
+            <p id="tagline" ref={taglineRef}>Scripture. Wisdom. Understanding.</p>
+            <Link className="hub-continue" to={savedPosition ? readerHref(savedPosition) : '/reader'}>
+              {savedPosition ? `Continue reading ${savedPosition.book} ${savedPosition.chapter}:${savedPosition.verse}` : 'Read Scripture'}
+            </Link>
+            <div id="hint" ref={hintRef}>
+              <div className="hint-line" />
+              <span className="hint-text">Scroll to Ascend</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1199,7 +1263,8 @@ function HomePage({ initialModule = null }) {
         </h4>
         <h2 className="verse-text">"{activeVerse.v}"</h2>
         <p className="verse-ref">{activeVerse.ref}</p>
-        <p className="verse-insight" dangerouslySetInnerHTML={{ __html: `<strong class="marker-highlight" style="font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;display:inline-block;margin-bottom:.55rem;">Exegesis</strong><br/>${activeVerse.ex}` }} />
+        <p className="verse-insight" dangerouslySetInnerHTML={{ __html: `<strong class="marker-highlight" style="font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;display:inline-block;margin-bottom:.55rem;">Editorial note</strong><br/>${activeVerse.ex}` }} />
+        <Link to={readerHref({ book: activeVerse.book, chapter: activeVerse.chapter, verse: activeVerse.verse, translation: 'kjv' })}>Read in context</Link>
       </div>
 
       <div className={`module-layer no-scrollbar ${activeModule === 'mod-scribe' ? 'active' : ''}`} id="mod-scribe">
