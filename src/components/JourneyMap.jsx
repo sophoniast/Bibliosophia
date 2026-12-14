@@ -147,6 +147,16 @@ export default function JourneyMap({
     engineRef.current?.setActiveWaypoint(activeWaypointIndex)
   }, [activeWaypointIndex])
 
+  useEffect(() => {
+    const resize = () => engineRef.current?.resize?.()
+    window.addEventListener('resize', resize)
+    window.addEventListener('orientationchange', resize)
+    return () => {
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('orientationchange', resize)
+    }
+  }, [retryKey])
+
   return (
     <div
       ref={hostRef}

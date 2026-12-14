@@ -6,6 +6,7 @@ import { describeLanguageEntry, frequencyExplanation } from '../lib/studyLanguag
 import { parsePassage } from '../lib/passageRef'
 import { browserStorage, readInitialReaderLocation, writeReadingPosition, writeReturnStudy } from '../lib/readingSession'
 import { upsertLibraryItem } from '../lib/libraryStore'
+import WordDictionaries from '../components/WordDictionaries'
 import { DEFAULT_TRANSLATION, FREE_BIBLE_TRANSLATIONS } from '../data/bibleCatalog'
 import { askReader, getPreferences, getReading, getReadings, getReaderState, savePreferences, saveReaderState, searchVerseImageLibrary, getVerseImageSources } from '../lib/api'
 import { hasSupabaseEnv } from '../lib/supabase'
@@ -2042,8 +2043,8 @@ function BibleReaderPage() {
           border-radius: 0 .5rem .5rem 0;
         }
         .reader-divider {
-          border-top: 1px solid rgba(var(--c-text), 0.2);
-          margin: 0 0 4rem;
+          border-top: 1px solid rgba(var(--c-accent), 0.45);
+          margin: 0.4rem 0 1.25rem;
           box-shadow: 0 1px 0 rgba(255,255,255,0.04);
         }
         .reader-two-column {
@@ -2061,11 +2062,13 @@ function BibleReaderPage() {
           line-height: var(--user-line-height, 1.8);
         }
         .verse-paragraph {
-          margin: 0 0 .9rem;
-          font-family: var(--f-scripture, var(--f-sans));
-          color: rgba(var(--c-text), 0.92);
-          text-shadow: 0 2px 10px rgb(var(--c-bg));
-          scroll-margin-top: 8rem;
+          margin: 0 0 0.85rem;
+          font-family: var(--f-scripture, 'EB Garamond', serif);
+          font-feature-settings: "liga", "kern", "onum", "calt";
+          font-variant-ligatures: common-ligatures;
+          color: rgb(var(--c-text));
+          text-shadow: none;
+          scroll-margin-top: 7rem;
           border-radius: .8rem;
           padding: .35rem .5rem;
           transition: background-color .2s ease, border-color .2s ease;
@@ -2088,6 +2091,24 @@ function BibleReaderPage() {
           text-transform: uppercase;
         }
         .verse-num {
+          font-variant-caps: all-small-caps;
+          font-feature-settings: "smcp", "onum";
+          font-size: 0.68em;
+          letter-spacing: 0.06em;
+          color: rgb(var(--c-accent-text));
+          margin-right: 0.35em;
+          vertical-align: 0.35em;
+        }
+        .drop-cap {
+          float: left;
+          font-family: var(--f-display);
+          font-size: 3.15em;
+          line-height: 0.78;
+          padding: 0.04em 0.08em 0 0;
+          color: rgb(var(--c-accent-text));
+        }
+        .reader-top-nav { background: rgb(var(--c-bg)); }
+        .verse-num-legacy {
           font-feature-settings: "sups" 1;
           vertical-align: super;
           font-size: .7em;
@@ -2140,7 +2161,7 @@ function BibleReaderPage() {
           gap: 1.15rem;
         }
         @media (min-width: 1100px) {
-          .reader-sidebar { position: sticky; top: 6rem; }
+          .reader-sidebar { position: sticky; top: 6rem; max-height: calc(100dvh - 7rem); overflow: auto; }
         }
         .reader-card {
           background:
@@ -2744,9 +2765,15 @@ function BibleReaderPage() {
           border-radius:1rem;
           color: rgba(var(--c-text), 0.6);
         }
-        @media (max-width: 900px) {
-          .reader-top-nav { padding: .75rem 1rem; }
-          .reader-main-shell { padding: 1rem 1rem 8rem; }
+        @media (max-width: 900px), (max-height: 540px) {
+          .reader-top-nav { position: static; padding: .55rem max(1rem, env(safe-area-inset-right)) .55rem max(1rem, env(safe-area-inset-left)); }
+          .reader-main-shell { padding: 0.75rem 1rem calc(5rem + env(safe-area-inset-bottom)); }
+          .reader-book-title { font-size: clamp(1.8rem, 6vw, 2.6rem); }
+          .reader-hero { margin-bottom: 0.6rem; }
+          .reader-kickers { display: none; }
+          .reader-book-subtitle { font-size: 1rem; }
+          .reader-two-column { gap: 1.25rem; }
+          .reader-sidebar { max-height: none; }
           .reader-theme-ui {
             right: 1rem;
             bottom: calc(5.25rem + env(safe-area-inset-bottom));
@@ -2756,14 +2783,13 @@ function BibleReaderPage() {
             max-width: calc(100vw - 2rem);
             border-radius: 1rem;
           }
-          .reader-book-title { font-size: 3.1rem; }
-          .verse-paragraph { font-size: calc(var(--user-font-size, 1.5rem) * .88); }
+          .verse-paragraph { font-size: calc(var(--user-font-size, 1.25rem) * .92); }
           .reader-card, .module-shell { padding: 1.1rem; }
           .selection-menu { gap:.45rem; }
           .verse-action-bar {
             bottom: calc(0.75rem + env(safe-area-inset-bottom));
-            width: calc(100vw - 1.5rem);
-            max-height: calc(100vh - 15rem);
+            width: calc(100vw - 1.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+            max-height: min(46dvh, 16rem);
             overflow-y: auto;
           }
           .verse-image-panel {
@@ -2976,6 +3002,7 @@ function BibleReaderPage() {
               >
                 {verseIndex === 0 ? <span className="verse-label">Chapter {chapter}</span> : null}
                 <span className="verse-num">{verse.number}</span>
+                <span className={`verse-text${verseIndex === 0 ? ' is-opening' : ''}`}>
                 {splitText(verse.text).map((token, tokenIndex) => {
                   const clean = cleanWord(token)
                   const tokenId = `t-${verse.number}-${tokenIndex}`
@@ -3012,7 +3039,6 @@ function BibleReaderPage() {
                         if (selection && !selection.isCollapsed) {
                           return
                         }
-                        handleVerseSelect(verse.number, event.shiftKey)
                         setSelectedWordKey(clean)
                         setSelectedTokenId(tokenId)
                         setConcordancePage(1)
@@ -3030,10 +3056,16 @@ function BibleReaderPage() {
                       }}
                       onMouseLeave={() => setTooltip(null)}
                     >
-                      {token}
+                      {verseIndex === 0 && tokenIndex === 0 ? (
+                        <>
+                          <span className="drop-cap">{token.slice(0, 1)}</span>
+                          {token.slice(1)}
+                        </>
+                      ) : token}
                     </span>
                   )
                 })}
+                </span>
               </p>
             ))}
           </article>
@@ -3051,9 +3083,14 @@ function BibleReaderPage() {
               <div className="lexicon-block">
                   {selectedEntry ? (
                     <>
+                      <WordDictionaries
+                        englishWord={selectedWordKey}
+                        onReturn={() => document.getElementById(`verse-${focusVerse}`)?.focus()}
+                        strongsId={selectedEntry.strongs}
+                      />
                       <div className="lexicon-feature">
                         <div>
-                          <p className="study-label">Dictionary</p>
+                          <p className="study-label">Editorial gloss</p>
                           <strong className="lexicon-entry-title">{selectedEntry.lemma}</strong>
                           <span className="lexicon-translit">{selectedEntry.translit}</span>
                         </div>
@@ -3102,7 +3139,7 @@ function BibleReaderPage() {
                       </div>
 
                       <div className="study-section">
-                        <p className="study-label">Biblical Dictionary</p>
+                        <p className="study-label">Editorial note</p>
                         <div>{selectedEntry.biblicalNote}</div>
                       </div>
 

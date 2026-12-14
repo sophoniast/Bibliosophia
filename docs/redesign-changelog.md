@@ -111,8 +111,47 @@ npm run dev
 
 Production preview of the build: `npm run preview`.
 
+## Typography, orientation, and dictionaries
+
+The owner reviewed the preview and asked for a more book-like type system, fixes in both phone and tablet orientations, and dictionary links.
+
+### Type and themes
+
+Scripture and headings now use EB Garamond and Cormorant Garamond (SIL Open Font License, self-hosted through Fontsource), with ligatures, old-style figures, small-cap verse numbers, and a drop cap on the chapter’s first word. The small nav wordmark stays in Goudy Bookletter 1911. Interface text uses Source Sans 3. Greek uses EB Garamond Greek; Hebrew uses Noto Serif Hebrew.
+
+The four study themes no longer share one day/night pair. Parchment is a warm paper with sealing-wax red. Obsidian is a warm black with antique gold. Abbey Stone and Midnight Sanctuary keep their own stone and midnight fields, with a candle accent on the blue night theme. A paper grain sits behind the page. Commentary, generated analysis, and personal notes use separate colors from Scripture.
+
+### Orientation
+
+Phone landscape was clipping the Hub wordmark and covering the Atlas. The Hub now flows and scrolls instead of centering a card taller than the screen. The Atlas stage is the area under the navigation bar and uses `dvh` plus safe-area insets. On a short landscape screen the Atlas legend and waypoint rail hide, and the view switch stays one row, so the map remains visible. The Reader controls stop sticking over the title on a short screen. Orientation changes call the map resize.
+
+Checked in headless Chrome, not on a physical phone:
+
+| Viewport | Result |
+|---|---|
+| Hub 1440×900, 390×844, 844×390 | PASS. Wordmark, purpose, and Read Scripture stay reachable. |
+| Reader 1440×900, 390×844, 844×390, 820×1180, 1180×820 | PASS for title and first verses. The study rail scrolls on a tall desktop. |
+| Atlas 390×844, 844×390, 1180×820 | PARTIAL. The map is visible beside the journey card. The checkpoint strip still occupies the lower edge, which is the transport control. |
+| Scribe 844×390 and Library 820×1180 | PASS. They scroll inside the page instead of being clipped. |
+
+### Dictionaries
+
+There is no 1811 Merriam-Webster dictionary. The early American dictionary used here is Noah Webster’s *An American Dictionary of the English Language* (1828), which is in the public domain. That is the interpretation of the request for “the old Merriam-Webster dictionary of 1811 or 18th century.”
+
+Tapping an English word opens two labeled sections and a control back to the verse:
+
+- Strong’s: number, lemma, transliteration, and definition when a Strong’s identifier is already stored for that word. The number is not guessed. John 1:1 “Word” opens G3056, λόγος, lógos.
+- Webster 1828: the English headword. Archaic forms such as “shineth” also try the related headword.
+
+Sources, also written in `public/dictionaries/ATTRIBUTION.txt`:
+
+- James Strong, *Strong’s Exhaustive Concordance* (1890 Greek, 1894 Hebrew), public domain. The machine-readable lemmas and glosses are the Open Scriptures transcription, which Open Scriptures releases under CC-BY-SA. That digital file is not itself public domain. It is attributed in the study rail. A complete public-domain JSON of Strong’s was not available.
+- Noah Webster, 1828, public domain. The machine-readable text is the DataWar/1828-dictionary transcription (MIT), which says it cleansed a Project Gutenberg text. Entries are shortened to the opening of the article. About 63,000 headwords are included, loaded by first letter.
+
+The standalone dictionary app was not changed.
+
 ## Decision
 
 READY FOR REVIEW.
 
-The reading surfaces, navigation, concordance grouping, and Atlas failure path are in the branch. Do not merge yet. A live study assistant, measured frame rate, a forced WebGL failure in a browser, and a physical phone pass are still outstanding. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.
+The type, orientation, and dictionary follow-up is on the same branch. `npm test` passed (22 tests). `npm run lint` passed. `npm run build` passed. Do not merge yet. Still outstanding: a live study assistant, a measured frame rate, a forced WebGL failure, and a pass on a physical iPhone or iPad. Strong’s digital text is CC-BY-SA (Open Scriptures), noted above. No production deploy was made. The 26-week study manual and the standalone dictionary app were not opened or changed.

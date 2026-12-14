@@ -532,10 +532,9 @@ function HomePage() {
         }
         #scroll-engine { height: 0; }
         #viewport {
-          position: fixed;
-          inset: var(--study-nav-height) 0 0 0;
-          width: 100vw;
-          height: calc(100svh - var(--study-nav-height));
+          position: relative;
+          width: 100%;
+          min-height: calc(100svh - var(--study-nav-height) - env(safe-area-inset-top));
           perspective: 2000px;
           z-index: 10;
           pointer-events: none;
@@ -549,14 +548,16 @@ function HomePage() {
           pointer-events: none;
         }
         #hero {
-          position: absolute;
-          inset: 0;
+          position: relative;
           display: flex;
           flex-direction: column;
           align-items: center;
-          justify-content: center;
+          justify-content: safe center;
+          min-height: calc(100svh - var(--study-nav-height) - env(safe-area-inset-top));
+          padding: 1.25rem 1rem 2.5rem;
           pointer-events: none;
           text-align: center;
+          overflow: visible;
         }
         #title {
           color: rgb(var(--c-accent-text));
@@ -1039,27 +1040,27 @@ function HomePage() {
             animation-duration: 34s;
           }
           #scroll-engine {
-            height: 230svh;
+            height: 0;
           }
           #viewport {
-            position: fixed;
-            inset: 0;
-            height: 100svh;
-            perspective: 1200px;
+            position: relative;
+            inset: auto;
+            height: auto;
+            min-height: calc(100svh - var(--study-nav-height) - env(safe-area-inset-top));
           }
           #hero {
-            justify-content: center;
-            padding: 0 1.25rem;
+            justify-content: flex-start;
+            padding: 0.85rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
           }
           #title {
-            font-size: clamp(3rem, 16vw, 4.4rem);
+            font-size: clamp(2.6rem, 12vw, 4rem);
             letter-spacing: 0;
           }
           #tagline {
-            max-width: 20rem;
-            font-size: 9px;
-            line-height: 1.8;
-            letter-spacing: 0.32em;
+            max-width: 22rem;
+            font-size: 1rem;
+            line-height: 1.5;
+            letter-spacing: 0.08em;
           }
           #hint {
             margin-top: 2rem;
