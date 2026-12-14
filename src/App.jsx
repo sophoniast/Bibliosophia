@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy } from 'react'
-import { BookOpenText, Compass, Home, Library, PenLine } from 'lucide-react'
+import { Component, Suspense, lazy, useState } from 'react'
+import { BookOpenText, Compass, Home, Library, Menu, PenLine, X } from 'lucide-react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
@@ -18,6 +18,45 @@ const appNavItems = [
   { to: '/scribe', label: 'Scribe', icon: PenLine },
   { to: '/library', label: 'Library', icon: Library },
 ]
+
+function AppMenu() {
+  const location = useLocation()
+  const [isOpen, setIsOpen] = useState(false)
+  if (location.pathname !== '/') return null
+
+  const activeItem = appNavItems.find((item) => (
+    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
+  )) || appNavItems[0]
+
+  return (
+    <div className={`app-menu ${isOpen ? 'open' : ''}`}>
+      <button
+        aria-expanded={isOpen}
+        aria-label={isOpen ? 'Close app menu' : 'Open app menu'}
+        className="app-menu-trigger"
+        onClick={() => setIsOpen((value) => !value)}
+        type="button"
+      >
+        {isOpen ? <X size={18} /> : <Menu size={18} />}
+        <span>{activeItem.label}</span>
+      </button>
+      <nav aria-label="App sections" className="app-menu-panel">
+        {appNavItems.map((item) => (
+          <NavLink
+            className={({ isActive }) => `app-menu-link${isActive ? ' active' : ''}`}
+            end={item.end}
+            key={item.to}
+            onClick={() => setIsOpen(false)}
+            to={item.to}
+          >
+            <item.icon size={18} />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}
 
 function StudyNav() {
   const location = useLocation()
@@ -110,6 +149,7 @@ function App() {
       <ThemeProvider>
         <BrowserRouter>
           <AmbientBackdrop />
+          <AppMenu />
           <StudyNav />
           <RouteErrorBoundary>
             <Suspense fallback={<div className="route-loading" id="main-content">Loading Bibliosophia...</div>}>

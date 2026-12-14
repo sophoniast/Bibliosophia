@@ -433,6 +433,13 @@ function HomePage({ initialModule = null }) {
     node.style.setProperty('--f-serif', "'Goudy Bookletter 1911', serif")
     node.style.setProperty('--f-sans', "'Spectral', serif")
     node.style.setProperty('--f-mono', "'JetBrains Mono', monospace")
+    const menu = document.querySelector('.app-menu')
+    if (menu) {
+      ;['--c-bg', '--c-surface', '--c-surface-alt', '--c-text', '--c-text-muted', '--c-accent', '--f-display', '--f-serif', '--f-sans', '--f-mono'].forEach((name) => {
+        menu.style.setProperty(name, node.style.getPropertyValue(name))
+      })
+      menu.style.setProperty('--c-line', mode === 'night' ? '255 255 255' : '17 24 39')
+    }
   }, [mode, themeName, themes])
 
   const askScribeHandler = async () => {

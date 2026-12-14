@@ -702,6 +702,9 @@ button {
 }
 
 .app-menu-panel {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.65rem);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -2858,6 +2861,7 @@ button {
 
   .app-menu-panel {
     position: absolute;
+    top: auto;
     right: auto;
     bottom: calc(100% + 0.65rem);
     left: 0;
