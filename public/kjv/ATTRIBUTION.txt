@@ -1,0 +1,4 @@
+King James Version
+The KJV text is in the public domain.
+Machine-readable JSON from https://github.com/aruljohn/Bible-kjv
+Used only so the cross-reference prototype can show verse text without a live Bible API burst.

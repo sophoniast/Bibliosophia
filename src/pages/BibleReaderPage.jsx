@@ -2560,6 +2560,9 @@ function BibleReaderPage() {
           font-size: 10px;
           letter-spacing: .14em;
           text-transform: uppercase;
+          display: inline-flex;
+          align-items: center;
+          text-decoration: none;
         }
         .verse-action-button.primary {
           background: rgba(var(--c-accent), 0.12);
@@ -3371,6 +3374,12 @@ function BibleReaderPage() {
             <button className="verse-action-button" onClick={openStudyForSelectedVerses} type="button">
               Study
             </button>
+            <Link
+              className="verse-action-button"
+              to={`/connections?book=${encodeURIComponent(book)}&chapter=${chapter}&verse=${selectedVerses[0]?.number || focusVerse}`}
+            >
+              Cross-references
+            </Link>
             <button className="verse-action-button" onClick={() => { setStudyMode('study'); setTab('notes'); document.getElementById('personal-notes')?.focus() }} type="button">
               Note
             </button>

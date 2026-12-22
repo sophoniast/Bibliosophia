@@ -1,0 +1,7 @@
+Bible Cross References
+Source: OpenBible.info, https://www.openbible.info/labs/cross-references/
+License: Creative Commons Attribution (CC BY)
+The dataset draws primarily from the public-domain Treasury of Scripture Knowledge,
+with vote seeding from OpenBible.info Topical Bible and Twitter Bible Search.
+This prototype keeps the 66 Protestant books and positive-vote links only.
+Rows kept: 341506. Rows skipped (non-positive votes or unmapped): 3293.
