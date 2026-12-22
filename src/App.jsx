@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useState } from 'react'
-import { BookOpenText, Compass, Home, Library, Menu, PenLine, X } from 'lucide-react'
+import { BookOpenText, Compass, Home, Library, Menu, PenLine, Share2, X } from 'lucide-react'
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ThemeProvider } from './context/ThemeContext'
 import { AuthProvider } from './context/AuthContext'
@@ -10,6 +10,7 @@ const MapReaderPage = lazy(() => import('./pages/MapReaderPage'))
 const BibleReaderPage = lazy(() => import('./pages/BibleReaderPage'))
 const ScribePage = lazy(() => import('./pages/ScribePage'))
 const LibraryPage = lazy(() => import('./pages/LibraryPage'))
+const ConnectionsPage = lazy(() => import('./pages/ConnectionsPage'))
 
 const appNavItems = [
   { to: '/', label: 'Hub', icon: Home, end: true },
@@ -17,6 +18,11 @@ const appNavItems = [
   { to: '/map', label: 'Atlas', icon: Compass },
   { to: '/scribe', label: 'Scribe', icon: PenLine },
   { to: '/library', label: 'Library', icon: Library },
+]
+
+const studyNavItems = [
+  ...appNavItems,
+  { to: '/connections', label: 'Web', icon: Share2 },
 ]
 
 function AppMenu() {
@@ -66,14 +72,15 @@ function StudyNav() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <NavLink className="study-nav-mark" end to="/">Bibliosophia</NavLink>
       <nav aria-label="Study sections" className="study-nav-links">
-        {appNavItems.map((item) => {
+        {studyNavItems.map((item) => {
           const active = item.end
             ? location.pathname === item.to
             : location.pathname.startsWith(item.to)
           return (
             <NavLink
               aria-current={active ? 'page' : undefined}
-              className={active ? 'active' : ''}
+              aria-label={item.to === '/connections' ? 'Cross-references' : undefined}
+              className={`${active ? 'active' : ''}${item.to === '/connections' ? ' xref-nav-link' : ''}`.trim()}
               end={item.end}
               key={item.to}
               to={item.to}
@@ -160,6 +167,7 @@ function App() {
                 <Route path="/map" element={<MapReaderPage />} />
                 <Route path="/reader" element={<BibleReaderPage />} />
                 <Route path="/library" element={<LibraryPage />} />
+                <Route path="/connections" element={<ConnectionsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
               </div>
