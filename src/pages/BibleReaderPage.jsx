@@ -2568,6 +2568,12 @@ function BibleReaderPage() {
           background: rgba(var(--c-accent), 0.12);
           color: rgb(var(--c-accent));
         }
+        .verse-action-crossrefs {
+          border-color: rgb(212 175 55 / 0.55);
+          color: rgb(212 175 55);
+          font-family: "JetBrains Mono", var(--f-mono);
+          letter-spacing: 0.18em;
+        }
         .verse-share-menu {
           display:flex;
           flex-wrap:wrap;
@@ -3375,7 +3381,7 @@ function BibleReaderPage() {
               Study
             </button>
             <Link
-              className="verse-action-button"
+              className="verse-action-button verse-action-crossrefs"
               to={`/connections?book=${encodeURIComponent(book)}&chapter=${chapter}&verse=${selectedVerses[0]?.number || focusVerse}`}
             >
               Cross-references

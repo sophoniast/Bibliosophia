@@ -291,9 +291,49 @@ export function buildGraph({ center, expanded, refsByKey, limit = DEFAULT_LIMIT,
   }
 }
 
+export function boxesOverlap(a, b, width, height, gap = 28) {
+  return Math.abs(a.x - b.x) < width + gap && Math.abs(a.y - b.y) < height + gap
+}
+
+export function separateLayout(positions, centerKey, width, height, gap = 28) {
+  const keys = [...positions.keys()]
+  for (let iteration = 0; iteration < 140; iteration += 1) {
+    let moved = false
+    for (let i = 0; i < keys.length; i += 1) {
+      for (let j = i + 1; j < keys.length; j += 1) {
+        const leftKey = keys[i]
+        const rightKey = keys[j]
+        const left = positions.get(leftKey)
+        const right = positions.get(rightKey)
+        const dx = right.x - left.x
+        const dy = right.y - left.y
+        const overlapX = width + gap - Math.abs(dx)
+        const overlapY = height + gap - Math.abs(dy)
+        if (overlapX <= 0 || overlapY <= 0) continue
+        moved = true
+        const dirX = dx === 0 ? 1 : Math.sign(dx)
+        const dirY = dy === 0 ? 1 : Math.sign(dy)
+        const pushX = overlapX / 2 + 0.6
+        const pushY = overlapY / 2 + 0.6
+        const moveLeft = leftKey !== centerKey
+        const moveRight = rightKey !== centerKey
+        if (overlapX < overlapY) {
+          if (moveLeft) left.x -= dirX * (moveRight ? pushX : pushX * 2)
+          if (moveRight) right.x += dirX * (moveLeft ? pushX : pushX * 2)
+        } else {
+          if (moveLeft) left.y -= dirY * (moveRight ? pushY : pushY * 2)
+          if (moveRight) right.y += dirY * (moveLeft ? pushY : pushY * 2)
+        }
+      }
+    }
+    if (!moved) break
+  }
+  return positions
+}
+
 export function layoutGraph(nodes, edges, centerKey) {
   const NODE_W = 248
-  const NODE_H = 168
+  const NODE_H = 196
   const positions = new Map()
   const byKey = new Map(nodes.map((node) => [node.key, node]))
   const children = new Map()
@@ -347,6 +387,8 @@ export function layoutGraph(nodes, edges, centerKey) {
       y: Math.sin(angle) * 520,
     })
   })
+
+  separateLayout(positions, centerKey, NODE_W, NODE_H, 40)
 
   return nodes.map((node) => {
     const point = positions.get(node.key) || { x: 0, y: 0 }

@@ -80,7 +80,7 @@ function StudyNav() {
             <NavLink
               aria-current={active ? 'page' : undefined}
               aria-label={item.to === '/connections' ? 'Cross-references' : undefined}
-              className={active ? 'active' : ''}
+              className={`${active ? 'active' : ''}${item.to === '/connections' ? ' xref-nav-link' : ''}`.trim()}
               end={item.end}
               key={item.to}
               to={item.to}

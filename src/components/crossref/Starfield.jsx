@@ -48,7 +48,7 @@ function Starfield() {
       const { x = 0, y = 0, zoom = 1 } = viewportRef.current || {}
       context.clearRect(0, 0, width, height)
       const styles = getComputedStyle(document.documentElement)
-      const accent = styles.getPropertyValue('--c-accent').trim() || '184 154 87'
+      const accent = styles.getPropertyValue('--c-accent').trim() || '241 196 15'
       starsRef.current.forEach((star, index) => {
         const parallaxX = x * 0.08 * star.drift
         const parallaxY = y * 0.08 * star.drift

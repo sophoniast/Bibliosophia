@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Background,
@@ -6,6 +6,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useUpdateNodeInternals,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { CANONICAL_BOOKS } from '../data/bibleCanon'
@@ -28,6 +29,8 @@ import {
   resolveCenterFromSearch,
 } from '../lib/crossRef'
 import { loadKjvPassage } from '../lib/kjvText'
+import { useTheme } from '../context/ThemeContext'
+import { HUB_FONT_BODY, HUB_FONT_DISPLAY, HUB_FONT_MONO, hubPaletteChannels, resolveHubTheme } from '../lib/hubTheme'
 import VerseNode from '../components/crossref/VerseNode'
 import ArcEdge from '../components/crossref/ArcEdge'
 import Starfield from '../components/crossref/Starfield'
@@ -55,8 +58,75 @@ function ConnectionsCanvas() {
   const [hoverKey, setHoverKey] = useState('')
   const [selectedKey, setSelectedKey] = useState(center.key)
   const [reduceMotion, setReduceMotion] = useState(() => prefersReducedMotion())
+  const [controlsOpen, setControlsOpen] = useState(false)
   const { fitView } = useReactFlow()
+  const updateNodeInternals = useUpdateNodeInternals()
+  const { mode, themeName, themes } = useTheme()
+  const [hubMode, setHubMode] = useState('night')
+  const initialMode = useRef(mode)
   const loadedKeys = useRef(new Set())
+
+  useEffect(() => {
+    if (mode !== initialMode.current) setHubMode(mode)
+  }, [mode])
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const theme = resolveHubTheme(themes, themeName)
+    const channels = hubPaletteChannels(theme, hubMode)
+    if (!channels) return undefined
+    const previous = {
+      bg: root.style.getPropertyValue('--c-bg'),
+      surface: root.style.getPropertyValue('--c-surface'),
+      surfaceAlt: root.style.getPropertyValue('--c-surface-alt'),
+      text: root.style.getPropertyValue('--c-text'),
+      textMuted: root.style.getPropertyValue('--c-text-muted'),
+      accent: root.style.getPropertyValue('--c-accent'),
+      accentText: root.style.getPropertyValue('--c-accent-text'),
+      focus: root.style.getPropertyValue('--c-focus'),
+      display: root.style.getPropertyValue('--f-display'),
+      serif: root.style.getPropertyValue('--f-serif'),
+      scripture: root.style.getPropertyValue('--f-scripture'),
+      sans: root.style.getPropertyValue('--f-sans'),
+      mono: root.style.getPropertyValue('--f-mono'),
+      theme: root.dataset.theme,
+      xref: root.dataset.xrefHub,
+    }
+    root.style.setProperty('--c-bg', channels.bg)
+    root.style.setProperty('--c-surface', channels.surface)
+    root.style.setProperty('--c-surface-alt', channels.surface)
+    root.style.setProperty('--c-text', channels.text)
+    root.style.setProperty('--c-text-muted', channels.textMuted)
+    root.style.setProperty('--c-accent', channels.accent)
+    root.style.setProperty('--c-accent-text', channels.accent)
+    root.style.setProperty('--c-focus', channels.accent)
+    root.style.setProperty('--f-display', HUB_FONT_DISPLAY)
+    root.style.setProperty('--f-serif', HUB_FONT_DISPLAY)
+    root.style.setProperty('--f-scripture', HUB_FONT_BODY)
+    root.style.setProperty('--f-sans', HUB_FONT_BODY)
+    root.style.setProperty('--f-mono', HUB_FONT_MONO)
+    root.dataset.theme = theme.id
+    root.dataset.xrefHub = 'true'
+    document.body.style.backgroundColor = `rgb(${channels.bg})`
+    return () => {
+      root.style.setProperty('--c-bg', previous.bg)
+      root.style.setProperty('--c-surface', previous.surface)
+      root.style.setProperty('--c-surface-alt', previous.surfaceAlt)
+      root.style.setProperty('--c-text', previous.text)
+      root.style.setProperty('--c-text-muted', previous.textMuted)
+      root.style.setProperty('--c-accent', previous.accent)
+      root.style.setProperty('--c-accent-text', previous.accentText)
+      root.style.setProperty('--c-focus', previous.focus)
+      root.style.setProperty('--f-display', previous.display)
+      root.style.setProperty('--f-serif', previous.serif)
+      root.style.setProperty('--f-scripture', previous.scripture)
+      root.style.setProperty('--f-sans', previous.sans)
+      root.style.setProperty('--f-mono', previous.mono)
+      if (previous.theme) root.dataset.theme = previous.theme
+      if (previous.xref) root.dataset.xrefHub = previous.xref
+      else delete root.dataset.xrefHub
+    }
+  }, [hubMode, themeName, themes])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -160,6 +230,7 @@ function ConnectionsCanvas() {
       id: node.key,
       type: 'verse',
       position: node.position,
+      width: node.width,
       data: {
         ...node,
         reference: formatCrossRef(node),
@@ -198,11 +269,16 @@ function ConnectionsCanvas() {
   }), [graph.edges, activeKey, maxVotes, reduceMotion])
 
   useEffect(() => {
+    const ids = nodes.map((node) => node.id)
+    const measure = window.setTimeout(() => updateNodeInternals(ids), 30)
     const timer = window.setTimeout(() => {
-      fitView({ padding: 0.22, duration: reduceMotion ? 0 : 280, minZoom: 0.42, maxZoom: 0.95 })
-    }, 40)
-    return () => window.clearTimeout(timer)
-  }, [nodes.length, edges.length, fitView, reduceMotion, graphState.center.key])
+      fitView({ padding: 0.28, duration: reduceMotion ? 0 : 280, minZoom: 0.38, maxZoom: 0.9 })
+    }, 80)
+    return () => {
+      window.clearTimeout(measure)
+      window.clearTimeout(timer)
+    }
+  }, [nodes, edges.length, fitView, reduceMotion, graphState.center.key, updateNodeInternals])
 
   useEffect(() => {
     const onKey = (event) => {
@@ -237,14 +313,24 @@ function ConnectionsCanvas() {
 
   return (
     <main className="xref-page">
-      <header className="xref-toolbar">
-        <div>
+      <header className={`xref-toolbar${controlsOpen ? ' is-open' : ''}`}>
+        <div className="xref-toolbar-title">
           <p className="xref-kicker">Study web</p>
           <h1>Cross-references</h1>
           <p className="xref-lead">
             Centered on {centerLabel}. Click a verse card to grow its strongest links.
           </p>
         </div>
+        <button
+          aria-controls="xref-control-panel"
+          aria-expanded={controlsOpen}
+          className="xref-controls-toggle"
+          onClick={() => setControlsOpen((value) => !value)}
+          type="button"
+        >
+          {controlsOpen ? 'Hide controls' : 'Controls'}
+        </button>
+        <div className="xref-control-panel" id="xref-control-panel">
         <form className="xref-lookup" onSubmit={jumpToLookup}>
           <label htmlFor="xref-lookup">Find a verse</label>
           <div>
@@ -295,6 +381,7 @@ function ConnectionsCanvas() {
               </button>
             ))}
           </div>
+        </div>
         </div>
       </header>
 

@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
+  boxesOverlap,
   buildGraph,
   collapseGraph,
   createGraphState,
   decodeCompactRef,
   expandGraph,
   formatCrossRef,
+  layoutGraph,
   parseOsisTarget,
   parseOsisVerse,
   resetGraph,
   selectCrossRefs,
   verseKey,
 } from './crossRef'
+import { resolveHubTheme } from './hubTheme'
+import { THEMES } from '../data/themes'
 
 describe('OpenBible reference mapping', () => {
   it('maps OSIS John and Psalms onto the site book ids', () => {
@@ -111,5 +115,41 @@ describe('graph expansion', () => {
     const collapsed = collapseGraph(state)
     expect(collapsed.expanded).toEqual([center.key])
     expect(resetGraph(state).expanded).toEqual([center.key])
+  })
+
+  it('separates expanded cards so their boxes no longer overlap', () => {
+    const center = { bookId: 'JHN', chapter: 3, verse: 16, key: verseKey('JHN', 3, 16) }
+    const graph = buildGraph({
+      center,
+      expanded: [center.key, 'ROM.5.8'],
+      refsByKey: {
+        [center.key]: john316,
+        'ROM.5.8': romans58,
+      },
+      limit: 4,
+    })
+    const laidOut = layoutGraph(graph.nodes, graph.edges, center.key)
+    for (let i = 0; i < laidOut.length; i += 1) {
+      for (let j = i + 1; j < laidOut.length; j += 1) {
+        const a = {
+          x: laidOut[i].position.x + laidOut[i].width / 2,
+          y: laidOut[i].position.y + laidOut[i].height / 2,
+        }
+        const b = {
+          x: laidOut[j].position.x + laidOut[j].width / 2,
+          y: laidOut[j].position.y + laidOut[j].height / 2,
+        }
+        expect(boxesOverlap(a, b, laidOut[i].width, laidOut[i].height, 40)).toBe(false)
+      }
+    }
+  })
+})
+
+describe('original Hub theme fallback', () => {
+  it('defaults redesign themes to Abbey Stone and keeps original swatches', () => {
+    expect(resolveHubTheme(THEMES, 'parchment').id).toBe('abbey')
+    expect(resolveHubTheme(THEMES, 'obsidian').id).toBe('abbey')
+    expect(resolveHubTheme(THEMES, 'abbey').id).toBe('abbey')
+    expect(resolveHubTheme(THEMES, 'amber').id).toBe('amber')
   })
 })

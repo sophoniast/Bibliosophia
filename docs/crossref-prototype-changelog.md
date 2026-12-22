@@ -45,3 +45,16 @@ Only the 66 Protestant books are kept. Non-positive vote rows are dropped. Compa
 - Psalms is the largest shard (about 512 kB uncompressed). Other pages do not download these files.
 - Phone screenshots are simulated viewports, not a physical device.
 - React Flow’s required attribution control remains visible, as required by the MIT package.
+
+## Round 2 — original Hub theme
+
+Owner feedback: the prototype had not matched the original website. This round restyles `/connections` to the restored Hub on this branch, which follows `main`’s HomePage.
+
+- Default look is The Abbey Stone night palette from `src/data/themes.js`: background `#111315`, text `#D0D3D4`, accent `#F1C40F`. Redesign themes such as Parchment and Obsidian fall back to Abbey Stone on this page, the same rule the Hub uses. Original swatches still apply when the theme switcher selects them. A later day/night toggle is respected.
+- Titles and verse references use Goudy Bookletter 1911. Controls, filters, metadata, and buttons use JetBrains Mono, uppercase, about 10px, with wide tracking. KJV text uses Spectral, the original Hub body face, and stays distinct from the chrome.
+- Cards are translucent stone/glass plates with the Hub’s gold border and glow. Arcs and the starfield use the same accent.
+- The Reader **Cross-references** action and the study-nav **Web** link use the same mono/gold treatment. The Hub itself is unchanged.
+- Expanded layouts run a collision-separation pass. After expansion, React Flow node internals are remeasured so existing cards and arcs stay visible.
+- Phone portrait starts with a compact bar and a Controls drawer, so the graph is not pushed into the lower part of the screen.
+
+Checks: `npm test` 31 passed, `npm run lint` pass, `npm run build` pass. Connections remains a lazy chunk.
