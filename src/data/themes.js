@@ -1,5 +1,37 @@
 export const THEMES = [
   createTheme({
+    id: 'lumen',
+    name: 'Lumen',
+    description: 'Clash Display and Satoshi',
+    featured: true,
+    heading: "'Clash Display', sans-serif",
+    scripture: "'EB Garamond', 'Noto Serif', 'Noto Serif Hebrew', serif",
+    body: "'Satoshi', sans-serif",
+    tech: "'Satoshi', sans-serif",
+    day: studyPalette({
+      bg: '#F3F0E8',
+      surface: '#FBFAF6',
+      text: '#1B1E27',
+      textMuted: '#4E5360',
+      accent: '#7A4E0C',
+      accentText: '#6A430A',
+      commentary: '#4E5360',
+      generated: '#2C4158',
+      personal: '#6A430A',
+    }),
+    night: studyPalette({
+      bg: '#10131A',
+      surface: '#1A1E28',
+      text: '#F4F0E6',
+      textMuted: '#C9C3B6',
+      accent: '#E4B15C',
+      accentText: '#F0D09A',
+      commentary: '#C9C3B6',
+      generated: '#D5E2EE',
+      personal: '#F0D09A',
+    }),
+  }),
+  createTheme({
     id: 'obsidian',
     name: 'Sacred Obsidian',
     description: 'Night study',
@@ -239,7 +271,7 @@ export const THEMES = [
   }),
 ]
 
-export const DEFAULT_THEME = 'obsidian'
+export const DEFAULT_THEME = 'lumen'
 export const DEFAULT_MODE = 'night'
 
 function createTheme({ id, name, description, featured = false, heading, scripture, body, tech, day, night }) {

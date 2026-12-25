@@ -8,7 +8,7 @@ const DEFAULT_PREFERENCES = {
   fontScale: 1.25,
   lineHeight: 1.7,
   mode: 'night',
-  themeName: 'obsidian',
+  themeName: 'lumen',
 }
 
 const PREFERENCES_STORAGE_KEY = 'bibliosophia.preferences'
@@ -376,6 +376,7 @@ function readLocalPreferences() {
       lineHeight: Number(parsed.lineHeight ?? DEFAULT_PREFERENCES.lineHeight),
       mode: parsed.mode ?? null,
       themeName: parsed.themeName ?? null,
+      themeChosen: parsed.themeChosen === true,
       hasTheme: Boolean(parsed.themeName),
     }
   } catch {

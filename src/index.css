@@ -1,22 +1,22 @@
 :root {
   --study-nav-height: 3.25rem;
-  --c-bg: 16 17 19;
-  --c-surface: 25 26 29;
-  --c-surface-alt: 25 26 29;
-  --c-text: 229 226 219;
-  --c-text-muted: 196 192 182;
-  --c-accent: 184 154 87;
-  --c-accent-text: 228 211 161;
+  --c-bg: 16 19 26;
+  --c-surface: 26 30 40;
+  --c-surface-alt: 26 30 40;
+  --c-text: 244 240 230;
+  --c-text-muted: 201 195 182;
+  --c-accent: 228 177 92;
+  --c-accent-text: 240 208 154;
   --c-warning: 140 74 47;
   --c-error: 142 47 47;
   --c-focus: 228 211 161;
   --c-disabled: 196 192 182;
   --c-line: 255 255 255;
-  --f-display: 'Goudy Bookletter 1911', serif;
-  --f-serif: 'Goudy Bookletter 1911', serif;
-  --f-scripture: 'Literata', 'Noto Serif', 'Noto Serif Hebrew', serif;
-  --f-sans: 'Inter', sans-serif;
-  --f-mono: 'JetBrains Mono', monospace;
+  --f-display: 'Clash Display', sans-serif;
+  --f-serif: 'Clash Display', sans-serif;
+  --f-scripture: 'EB Garamond', 'Noto Serif', 'Noto Serif Hebrew', serif;
+  --f-sans: 'Satoshi', sans-serif;
+  --f-mono: 'Satoshi', sans-serif;
   --shadow-soft: 0 24px 80px rgba(0, 0, 0, 0.28);
   --shadow-deep: 0 60px 140px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -65,7 +65,7 @@ html {
 }
 
 .study-nav-mark {
-  font-family: "Goudy Bookletter 1911", var(--f-display);
+  font-family: var(--f-display);
   font-size: 1.15rem;
   color: rgb(var(--c-accent-text));
   white-space: nowrap;

@@ -30,7 +30,7 @@ import {
 } from '../lib/crossRef'
 import { loadKjvPassage } from '../lib/kjvText'
 import { useTheme } from '../context/ThemeContext'
-import { HUB_FONT_BODY, HUB_FONT_DISPLAY, HUB_FONT_MONO, hubPaletteChannels, resolveHubTheme } from '../lib/hubTheme'
+import { hubFontsFor, hubPaletteChannels, resolveHubTheme } from '../lib/hubTheme'
 import VerseNode from '../components/crossref/VerseNode'
 import ArcEdge from '../components/crossref/ArcEdge'
 import Starfield from '../components/crossref/Starfield'
@@ -62,7 +62,7 @@ function ConnectionsCanvas() {
   const { fitView } = useReactFlow()
   const updateNodeInternals = useUpdateNodeInternals()
   const { mode, themeName, themes } = useTheme()
-  const [hubMode, setHubMode] = useState('night')
+  const [hubMode, setHubMode] = useState(() => (mode === 'day' ? 'day' : 'night'))
   const initialMode = useRef(mode)
   const loadedKeys = useRef(new Set())
 
@@ -100,11 +100,12 @@ function ConnectionsCanvas() {
     root.style.setProperty('--c-accent', channels.accent)
     root.style.setProperty('--c-accent-text', channels.accent)
     root.style.setProperty('--c-focus', channels.accent)
-    root.style.setProperty('--f-display', HUB_FONT_DISPLAY)
-    root.style.setProperty('--f-serif', HUB_FONT_DISPLAY)
-    root.style.setProperty('--f-scripture', HUB_FONT_BODY)
-    root.style.setProperty('--f-sans', HUB_FONT_BODY)
-    root.style.setProperty('--f-mono', HUB_FONT_MONO)
+    const fonts = hubFontsFor(theme.id)
+    root.style.setProperty('--f-display', fonts.display)
+    root.style.setProperty('--f-serif', fonts.display)
+    root.style.setProperty('--f-scripture', fonts.scripture)
+    root.style.setProperty('--f-sans', fonts.body)
+    root.style.setProperty('--f-mono', fonts.mono)
     root.dataset.theme = theme.id
     root.dataset.xrefHub = 'true'
     document.body.style.backgroundColor = `rgb(${channels.bg})`

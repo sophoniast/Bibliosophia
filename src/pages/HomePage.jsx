@@ -416,7 +416,9 @@ function HomePage({ initialModule = null }) {
   useLayoutEffect(() => {
     const node = document.querySelector('.uploaded-homepage')
     if (!node) return
-    const hubTheme = themes.find((theme) => theme.id === (ORIGINAL_HUB_THEMES.has(themeName) ? themeName : 'abbey'))
+    const hubTheme = themes.find((theme) => theme.id === themeName)
+      || themes.find((theme) => theme.id === 'lumen')
+      || themes.find((theme) => theme.id === 'abbey')
     const hubPalette = hubTheme?.[mode]
     if (!hubPalette) return
     const channels = (hex) => {
@@ -429,10 +431,12 @@ function HomePage({ initialModule = null }) {
     node.style.setProperty('--c-text', channels(hubPalette.text))
     node.style.setProperty('--c-text-muted', channels(hubPalette.textMuted || hubPalette.text))
     node.style.setProperty('--c-accent', channels(hubPalette.accent))
-    node.style.setProperty('--f-display', "'Goudy Bookletter 1911', serif")
-    node.style.setProperty('--f-serif', "'Goudy Bookletter 1911', serif")
-    node.style.setProperty('--f-sans', "'Spectral', serif")
-    node.style.setProperty('--f-mono', "'JetBrains Mono', monospace")
+    node.style.setProperty('--f-display', hubTheme.fonts.display)
+    node.style.setProperty('--f-serif', hubTheme.fonts.serif)
+    node.style.setProperty('--f-sans', hubTheme.fonts.sans)
+    node.style.setProperty('--f-mono', hubTheme.fonts.mono)
+    node.style.setProperty('--f-scripture', hubTheme.fonts.scripture || "'EB Garamond', 'Noto Serif', serif")
+    node.dataset.hubTheme = hubTheme.id
     const menu = document.querySelector('.app-menu')
     if (menu) {
       ;['--c-bg', '--c-surface', '--c-surface-alt', '--c-text', '--c-text-muted', '--c-accent', '--f-display', '--f-serif', '--f-sans', '--f-mono'].forEach((name) => {
@@ -467,16 +471,17 @@ function HomePage({ initialModule = null }) {
         .theme-dock, .study-nav, .ambient-backdrop, .ambient-art, .ambient-vignette, .ambient-grain { display: none !important; }
         #main-content { padding-top: 0 !important; }
         .uploaded-homepage {
-          --c-bg: 17 19 21;
-          --c-surface: 17 19 21;
-          --c-surface-alt: 17 19 21;
-          --c-text: 208 211 212;
-          --c-text-muted: 208 211 212;
-          --c-accent: 241 196 15;
-          --f-display: 'Goudy Bookletter 1911', serif;
-          --f-serif: 'Goudy Bookletter 1911', serif;
-          --f-sans: 'Spectral', serif;
-          --f-mono: 'JetBrains Mono', monospace;
+          --c-bg: 16 19 26;
+          --c-surface: 26 30 40;
+          --c-surface-alt: 26 30 40;
+          --c-text: 244 240 230;
+          --c-text-muted: 201 195 182;
+          --c-accent: 228 177 92;
+          --f-display: 'Clash Display', sans-serif;
+          --f-serif: 'Clash Display', sans-serif;
+          --f-sans: 'Satoshi', sans-serif;
+          --f-mono: 'Satoshi', sans-serif;
+          --f-scripture: 'EB Garamond', 'Noto Serif', serif;
           min-height: 100vh;
           color: rgb(var(--c-text));
           cursor: crosshair;
@@ -637,6 +642,11 @@ function HomePage({ initialModule = null }) {
           font-family: var(--f-serif);
           font-size: clamp(4rem, 10vw, 7rem);
           font-style: italic;
+        }
+        .uploaded-homepage[data-hub-theme="lumen"] #title {
+          font-style: normal;
+          font-weight: 600;
+          letter-spacing: -0.04em;
           letter-spacing: -0.05em;
           opacity: 0;
           filter: drop-shadow(0 25px 30px rgba(0,0,0,0.45));
@@ -659,7 +669,7 @@ function HomePage({ initialModule = null }) {
           opacity: 0;
           color: rgb(var(--c-text));
           text-shadow: 0 0 10px rgb(var(--c-bg)), 0 0 22px rgb(var(--c-bg)), 0 0 36px rgb(var(--c-bg));
-          font-family: var(--f-serif);
+          font-family: var(--f-scripture, var(--f-serif));
           font-style: italic;
           font-size: clamp(1rem, 2.1vw, 1.25rem);
           line-height: 1.45;
@@ -1269,7 +1279,7 @@ function HomePage({ initialModule = null }) {
           <div className="theme-divider" />
 
           <div className="theme-list">
-            {themes.filter((theme) => ORIGINAL_HUB_THEMES.has(theme.id)).map((theme) => {
+            {themes.filter((theme) => theme.id === 'lumen' || theme.featured || ORIGINAL_HUB_THEMES.has(theme.id)).map((theme) => {
               const palette = theme[mode]
               const isActive = theme.id === themeName
               return (

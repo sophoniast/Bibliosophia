@@ -13,8 +13,25 @@ export function hexToChannels(hex) {
 }
 
 export function resolveHubTheme(themes, themeName) {
-  const id = ORIGINAL_HUB_THEMES.has(themeName) ? themeName : 'abbey'
-  return themes.find((theme) => theme.id === id) || themes.find((theme) => theme.id === 'abbey') || themes[0]
+  const id = themeName === 'lumen' || ORIGINAL_HUB_THEMES.has(themeName) ? themeName : 'abbey'
+  return themes.find((theme) => theme.id === id) || themes.find((theme) => theme.id === 'lumen') || themes[0]
+}
+
+export function hubFontsFor(themeId) {
+  if (themeId === 'lumen') {
+    return {
+      display: "'Clash Display', sans-serif",
+      body: "'Satoshi', sans-serif",
+      scripture: "'EB Garamond', 'Noto Serif', serif",
+      mono: "'Satoshi', sans-serif",
+    }
+  }
+  return {
+    display: HUB_FONT_DISPLAY,
+    body: HUB_FONT_BODY,
+    scripture: "'EB Garamond', 'Noto Serif', serif",
+    mono: HUB_FONT_MONO,
+  }
 }
 
 export function hubPaletteChannels(theme, mode) {
