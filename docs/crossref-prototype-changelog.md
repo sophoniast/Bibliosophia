@@ -58,3 +58,7 @@ Owner feedback: the prototype had not matched the original website. This round r
 - Phone portrait starts with a compact bar and a Controls drawer, so the graph is not pushed into the lower part of the screen.
 
 Checks: `npm test` 31 passed, `npm run lint` pass, `npm run build` pass. Connections remains a lazy chunk.
+
+## Later theme work
+
+The Lumen theme, with Clash Display and Satoshi, is recorded in `docs/clash-satoshi-theme-changelog.md` on `cursor/clash-satoshi-theme-b652`.

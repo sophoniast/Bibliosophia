@@ -2571,7 +2571,7 @@ function BibleReaderPage() {
         .verse-action-crossrefs {
           border-color: rgb(212 175 55 / 0.55);
           color: rgb(212 175 55);
-          font-family: "JetBrains Mono", var(--f-mono);
+          font-family: var(--f-mono);
           letter-spacing: 0.18em;
         }
         .verse-share-menu {

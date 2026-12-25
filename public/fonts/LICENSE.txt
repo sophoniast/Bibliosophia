@@ -1,0 +1,5 @@
+Clash Display and Satoshi
+Designed by Indian Type Foundry.
+Distributed by Fontshare: https://www.fontshare.com/fonts/clash-display and https://www.fontshare.com/fonts/satoshi
+License: ITF Free Font License (Fontshare closed-source freeware). Free for personal and commercial use.
+The woff2 files in this folder are the official Fontshare web files, self-hosted for Bibliosophia. They are not modified.

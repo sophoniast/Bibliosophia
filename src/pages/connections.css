@@ -55,7 +55,7 @@
 .xref-card-actions button,
 .xref-card-actions a,
 .xref-card-kicker em {
-  font-family: 'JetBrains Mono', var(--f-mono);
+  font-family: var(--f-mono);
   text-transform: uppercase;
   letter-spacing: 0.18em;
 }
@@ -70,7 +70,7 @@
 
 .xref-toolbar h1 {
   margin: 0.15rem 0 0.25rem;
-  font-family: 'Goudy Bookletter 1911', var(--f-display);
+  font-family: var(--f-display);
   font-size: clamp(1.7rem, 3vw, 2.4rem);
   font-weight: 400;
   letter-spacing: -0.03em;
@@ -242,7 +242,7 @@
 }
 
 .xref-card-kicker span {
-  font-family: 'Goudy Bookletter 1911', var(--f-display);
+  font-family: var(--f-display);
   font-size: 1.05rem;
   letter-spacing: 0.01em;
   text-transform: none;
@@ -259,7 +259,7 @@
   margin: 0;
   max-height: 6.6rem;
   overflow: auto;
-  font-family: 'Spectral', var(--f-scripture);
+  font-family: var(--f-scripture);
   font-size: 1.05rem;
   line-height: 1.45;
   letter-spacing: 0;
@@ -360,12 +360,12 @@ html[data-xref-hub='true'] .study-nav {
 }
 
 html[data-xref-hub='true'] .study-nav-mark {
-  font-family: 'Goudy Bookletter 1911', serif;
+  font-family: var(--f-display);
   color: rgb(var(--c-accent));
 }
 
 html[data-xref-hub='true'] .study-nav-links a {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--f-mono);
   font-size: 10px;
   letter-spacing: 0.18em;
   text-transform: uppercase;

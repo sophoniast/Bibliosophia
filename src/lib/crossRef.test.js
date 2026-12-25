@@ -151,5 +151,6 @@ describe('original Hub theme fallback', () => {
     expect(resolveHubTheme(THEMES, 'obsidian').id).toBe('abbey')
     expect(resolveHubTheme(THEMES, 'abbey').id).toBe('abbey')
     expect(resolveHubTheme(THEMES, 'amber').id).toBe('amber')
+    expect(resolveHubTheme(THEMES, 'lumen').id).toBe('lumen')
   })
 })

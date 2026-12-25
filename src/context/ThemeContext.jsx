@@ -2,31 +2,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { getPreferences, savePreferences } from '../lib/api'
 import { DEFAULT_THEME, THEMES } from '../data/themes'
+import { hasExplicitThemeChoice, readStoredPreferences, resolveBootTheme } from '../lib/themePreference'
 
 const ThemeContext = createContext(null)
-const PREFERENCE_KEY = 'bibliosophia.preferences'
 
 function readBootTheme() {
-  try {
-    const raw = window.localStorage.getItem(PREFERENCE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (parsed.themeName && THEMES.some((theme) => theme.id === parsed.themeName)) {
-        return {
-          themeName: parsed.themeName,
-          mode: parsed.mode === 'day' ? 'day' : 'night',
-        }
-      }
-    }
-  } catch {
-    // Storage can be blocked. The system preference below still applies.
-  }
-
-  const night = window.matchMedia?.('(prefers-color-scheme: dark)').matches !== false
-  return {
-    themeName: night ? 'obsidian' : 'parchment',
-    mode: night ? 'night' : 'day',
-  }
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches !== false
+  return resolveBootTheme(readStoredPreferences(), prefersDark)
 }
 
 function hexToRgb(hex) {
@@ -39,8 +21,14 @@ function hexToRgb(hex) {
 
 export function ThemeProvider({ children }) {
   const bootTheme = readBootTheme()
-  const [themeName, setThemeName] = useState(bootTheme.themeName)
+  const [themeName, setThemeNameState] = useState(bootTheme.themeName)
+  const [themeChosen, setThemeChosen] = useState(bootTheme.explicit)
   const [mode, setMode] = useState(bootTheme.mode)
+
+  const setThemeName = (nextTheme) => {
+    setThemeChosen(true)
+    setThemeNameState(nextTheme)
+  }
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [hasLoadedPreferences, setHasLoadedPreferences] = useState(false)
 
@@ -85,8 +73,9 @@ export function ThemeProvider({ children }) {
     getPreferences()
       .then((preferences) => {
         if (isCancelled) return
-        if (preferences.themeName && THEMES.some((theme) => theme.id === preferences.themeName)) {
-          setThemeName(preferences.themeName)
+        if (hasExplicitThemeChoice(preferences)) {
+          setThemeNameState(preferences.themeName)
+          setThemeChosen(true)
           if (preferences.mode === 'day' || preferences.mode === 'night') setMode(preferences.mode)
         }
         setHasLoadedPreferences(true)
@@ -104,8 +93,8 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     if (!hasLoadedPreferences) return
 
-    savePreferences({ themeName, mode }).catch(() => {})
-  }, [hasLoadedPreferences, mode, themeName])
+    savePreferences({ themeName, mode, themeChosen }).catch(() => {})
+  }, [hasLoadedPreferences, mode, themeChosen, themeName])
 
   const value = useMemo(
     () => ({
